@@ -63,7 +63,7 @@ export function buildManifest(projectDir, { source, target, via = null, sources 
   const readerErrors = [];
   for (const [id, ref] of Object.entries(sources)) {
     const adapter = adapterFor(id);
-    if (!adapter?.auditSince || !ref) continue;
+    if (!adapter?.auditSince || !ref || ref.transcriptOnly) continue;
     let audit;
     try {
       const before = transcriptStamp(ref);

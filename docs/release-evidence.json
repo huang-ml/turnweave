@@ -49,6 +49,28 @@
       "rationale": "Real CLI responses are checked in a temporary directory. Tests cover prompt echoes, process failures, fixed diagnostics and cleanup."
     },
     {
+      "sha256": "5bba527d1071f189704eb23f1b8b724f710cd044f25421c7f5efcf1eafaef132",
+      "files": [
+        "src/agents/grok.mjs",
+        "src/agents/grok-unified.mjs",
+        "src/handoff/sources.mjs",
+        "src/handoff/plan.mjs",
+        "src/handoff/selection.mjs",
+        "src/audit.mjs",
+        "test/grok-unified.test.mjs",
+        "docs/site/handoffs.md",
+        "docs/site/requirements.md"
+      ],
+      "rationale": "Grok export is bound to the primary project and UUID, snapshots one parsed prefix and declares the missing audit and idle signals."
+    },
+    {
+      "sha256": "65376524ea7f59c2fa2aea684b6ac7e5ee67ffc88416b35627a4febaea05c200",
+      "files": [
+        "test/integration/public-tls.mjs"
+      ],
+      "rationale": "Only transient startup failures can retry before an endpoint is assigned. All existing acceptance checks still run."
+    },
+    {
       "sha256": "c30a66ae475d5da4d0d218ff8fc2c3730f786aabebb1aef1cf1bc0b6fa0b6889",
       "files": [
         "src/release-evidence.mjs",

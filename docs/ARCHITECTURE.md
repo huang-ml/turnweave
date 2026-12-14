@@ -109,6 +109,12 @@ timestamps at all, so its watermark counts chat rows, fingerprints their parsed
 prefix, and records the newest event timestamp beside it. Using time there would
 have silently resent the whole conversation on every switch.
 
+The unified Grok CLI has a separate format. Turnweave checks the UUID and primary
+workspace in `agent-host/sessions/<uuid>/meta.json` and snapshots the CLI's
+Markdown export once per extraction. Its mark fingerprints the parsed prefix.
+Changes to that prefix cause a replay. The adapter reports that tool evidence is
+unavailable and leaves idle detection to the operator.
+
 So a watermark is whatever the adapter says it is. Callers persist it and hand
 it back untouched, never compare one agent's to another's, and never look inside.
 

@@ -68,6 +68,7 @@ export function collectSources(projectDir, s, target, sourceId, { fresh, context
       continue;
     }
     const { ref, activity, mark, complete } = read;
+    if (ref.transcriptOnly) warnings.push(`${adapter.displayName}: exported conversation text only. Tool events and file changes are unavailable.`);
     auditRefs[otherId] = ref;
     sourceStamps[otherId] = read.stamp;
     auditMarks[otherId] = since;

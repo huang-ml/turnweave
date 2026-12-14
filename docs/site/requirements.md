@@ -10,7 +10,7 @@
 | --- | --- | --- |
 | Claude Code | ≥ 2.1.x | your Claude subscription |
 | Codex CLI | ≥ 0.143.0 | ChatGPT subscription, `codex login` |
-| Grok CLI | ≥ 0.2.x | xAI key, `grok auth` |
+| Grok CLI | Legacy JSONL or unified CLI with `grok export` | `grok login` |
 | OpenCode | ≥ 1.18.x | any configured provider — a free model works, Turnweave never makes the call itself |
 | Antigravity | agy 1.1.x | native CLI authenticated, session history available |
 

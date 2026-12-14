@@ -155,7 +155,7 @@ export function ensureSourceLinked(projectDir, s, sourceId, adopt, lines, select
       ? `${OK} Adopted this ${adapter.displayName} session (started outside Turnweave) as the project's linked one.`
       : `${OK} Adopted the most recent ${adapter.displayName} session of this project (user-confirmed).`
   );
-  if (!found.transcriptPath) {
+  if (!found.transcriptPath && !found.transcriptOnly && !adapter.snapshotSource) {
     // Never silent: without the transcript the delta loses the conversation and
     // carries only git and decision truth.
     lines.push(

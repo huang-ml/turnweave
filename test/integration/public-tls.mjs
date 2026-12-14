@@ -6,6 +6,7 @@ import path from 'node:path';
 import crypto from 'node:crypto';
 import https from 'node:https';
 import { spawn } from 'node:child_process';
+import { setTimeout as delay } from 'node:timers/promises';
 import { ensureState, writeCheckpoint } from '../../src/state.mjs';
 import { exportArtifact } from '../../src/artifact.mjs';
 import { sealArtifact, openSealedArtifact } from '../../src/sealed-artifact.mjs';
@@ -19,6 +20,48 @@ delete process.env.TURNWEAVE_STORAGE;
 let service, tunnel, closed;
 const binary = process.argv[2];
 assert.ok(binary && path.isAbsolute(binary), 'Supply the pinned cloudflared executable');
+
+async function stopTunnel() {
+  if (!tunnel || tunnel.exitCode !== null || tunnel.signalCode !== null || !tunnel.pid) return;
+  tunnel.kill('SIGTERM');
+  const timer = setTimeout(() => tunnel.kill('SIGKILL'), 5000);
+  try { await closed; } finally { clearTimeout(timer); }
+}
+
+// Retry a transient launch failure only before an endpoint is assigned.
+// No send, fetch or deletion is repeated. Keep vendor output out of CI logs.
+async function startTunnel() {
+  for (let attempt = 1; ; attempt++) {
+    tunnel = spawn(binary, ['tunnel', '--no-autoupdate', '--protocol', 'http2', '--url', service.endpoint], {
+      cwd: root, env: { ...process.env, HOME: home }, stdio: ['ignore', 'pipe', 'pipe'],
+    });
+    closed = new Promise(resolve => tunnel.once('close', resolve));
+    let log = '';
+    try {
+      return await new Promise((resolve, reject) => {
+        const timer = setTimeout(() => reject(new Error('Public tunnel startup deadline exceeded')), 45000);
+        const read = chunk => {
+          log = (log + chunk).slice(-12000);
+          const match = log.match(/https:\/\/[a-z0-9-]+\.trycloudflare\.com/);
+          if (match) { clearTimeout(timer); resolve(match[0]); }
+        };
+        tunnel.stdout.on('data', read);
+        tunnel.stderr.on('data', read);
+        tunnel.once('error', error => { clearTimeout(timer); reject(error); });
+        tunnel.once('close', code => { clearTimeout(timer); reject(new Error(`Tunnel exited before readiness: ${code}`)); });
+      });
+    } catch (error) {
+      await stopTunnel();
+      const status = log.match(/(?:status(?: code)?|HTTP[\d/.]*)[ :=]+([45]\d\d)\b/i)?.[1];
+      const reason = status ? 'HTTP ' + status : /deadline|timeout/i.test(log) ? 'timeout'
+        : /no such host/i.test(log) ? 'DNS' : /quick tunnel/i.test(log) ? 'quick tunnel unavailable' : 'startup failed';
+      console.warn(`Public TLS startup ${attempt}/3: ${reason}`);
+      if (attempt >= 3 || error.code || status?.startsWith('4')) throw error;
+      await delay(10000 * attempt);
+    }
+  }
+}
+
 try {
   ensureState(project);
   writeCheckpoint(project, 'main', '2026-09-18T00-00-00-000Z-claude-to-codex-full.md',
@@ -30,23 +73,7 @@ try {
   fs.mkdirSync(store, { mode: 0o700 });
   fs.writeFileSync(tokenFile, crypto.randomBytes(32).toString('hex'), { mode: 0o600 });
   service = await startArtifactServer({ directory: store, tokenFile });
-  tunnel = spawn(binary, ['tunnel', '--no-autoupdate', '--protocol', 'http2', '--url', service.endpoint], {
-    cwd: root, env: { ...process.env, HOME: home }, stdio: ['ignore', 'pipe', 'pipe'],
-  });
-  closed = new Promise(resolve => tunnel.once('close', resolve));
-  const endpoint = await new Promise((resolve, reject) => {
-    const timer = setTimeout(() => reject(new Error('Public tunnel startup deadline exceeded')), 60000);
-    let log = '';
-    const read = chunk => {
-      log = (log + chunk).slice(-12000);
-      const match = log.match(/https:\/\/[a-z0-9-]+\.trycloudflare\.com/);
-      if (match) { clearTimeout(timer); resolve(match[0]); }
-    };
-    tunnel.stdout.on('data', read); tunnel.stderr.on('data', read);
-    tunnel.once('error', error => { clearTimeout(timer); reject(error); });
-    tunnel.once('close', code => { clearTimeout(timer); reject(new Error(`Tunnel exited before readiness: ${code}`)); });
-  });
-  console.log(JSON.stringify({ tunnelEndpoint: endpoint }));
+  const endpoint = await startTunnel();
   // Only read-only readiness requests retry; artifact mutations never do.
   let denied = false;
   const observations = new Set();
@@ -83,11 +110,7 @@ try {
     dns: 'Runner system DNS; TLS certificate verification enabled',
     scope: 'Temporary real public TLS tunnel and synthetic data; not uptime, independent-client or physical-power-loss acceptance.' }));
 } finally {
-  if (tunnel && tunnel.exitCode === null && tunnel.signalCode === null) {
-    tunnel.kill('SIGTERM');
-    const timer = setTimeout(() => tunnel.kill('SIGKILL'), 5000);
-    await closed; clearTimeout(timer);
-  }
+  await stopTunnel();
   if (service) {
     service.server.closeAllConnections();
     await new Promise(resolve => service.server.close(resolve));

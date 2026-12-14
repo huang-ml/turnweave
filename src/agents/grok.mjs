@@ -1,6 +1,7 @@
 // Grok CLI adapter.
 //
-// Storage: ~/.grok/sessions/<percent-encoded absolute cwd>/<session-uuid>/
+// Unified CLI storage and the official text export live in grok-unified.mjs.
+// Legacy storage: ~/.grok/sessions/<percent-encoded absolute cwd>/<session-uuid>/
 //   summary.json       {info:{id,cwd}, updated_at, num_chat_messages, current_model_id, …}
 //   chat_history.jsonl typed rows: system | user | assistant | reasoning | tool_result
 //   events.jsonl       turn_started / turn_ended{outcome} / tool_started / tool_completed
@@ -29,6 +30,7 @@ import {
   recordPrefixHash,
 } from "../util.mjs";
 import { skillLabel } from "./codex.mjs";
+import { unifiedSessions, unifiedRef, snapshotUnified, unifiedMark, unifiedActivity, unifiedProbe } from "./grok-unified.mjs";
 
 export const id = "grok";
 export const displayName = "Grok";
@@ -59,10 +61,9 @@ export function discover(projectDir) {
   let entries;
   try {
     entries = fs.readdirSync(root, { withFileTypes: true });
-  } catch {
-    return null;
-  }
-  const found = [];
+  } catch { entries = []; }
+  const found = unifiedSessions(projectDir);
+  const modernIds = new Set(found.map(ref => ref.id));
   for (const e of entries) {
     if (!e.isDirectory()) continue;
     const dir = path.join(root, e.name);
@@ -70,7 +71,7 @@ export function discover(projectDir) {
     if (!summary?.info?.id) continue;
     // Trust the recorded cwd over the directory name.
     if (summary.info.cwd && path.resolve(summary.info.cwd) !== path.resolve(projectDir)) continue;
-    found.push({ ...refFor(dir, summary.info.id), updatedAt: summary.updated_at ?? null });
+    if (!modernIds.has(summary.info.id)) found.push({ ...refFor(dir, summary.info.id), updatedAt: summary.updated_at ?? null });
   }
   if (!found.length) return null;
   found.sort((a, b) => String(b.updatedAt ?? "").localeCompare(String(a.updatedAt ?? "")));
@@ -86,6 +87,8 @@ export function hydrate(projectDir, slot) {
 
 /** Rebuild a ref from a known session id without scanning. */
 export function refById(projectDir, sessionId) {
+  const modern = unifiedRef(projectDir, sessionId);
+  if (modern) return modern;
   const dir = path.join(sessionsRoot(projectDir), sessionId);
   return fileExists(dir) ? refFor(dir, sessionId) : null;
 }
@@ -115,6 +118,7 @@ export function promptArgs(delta) {
  * legacy marks, not as a substitute for detecting buffered or revised records.
  */
 export function currentMark(ref) {
+  if (ref.unified) return unifiedMark(ref);
   const chat = [...readJsonl(ref.transcriptPath, true)];
   const events = [...readJsonl(ref.eventsPath, true)];
   const readStatus = { malformed: 0 };
@@ -149,7 +153,17 @@ function normaliseMark(mark) {
   return { rows: Number.isInteger(mark) && mark > 0 ? mark : 0, ts: null };
 }
 
+export function snapshotSource(ref) {
+  return ref.unified ? snapshotUnified(ref) : ref;
+}
+
+function visibleText(role, content) {
+  const text = extractText(content);
+  return !text || isNoise(text) || (role === "user" && isTurnweaveProtocolNoise(text)) ? null : text;
+}
+
 export function activitySince(ref, mark) {
+  if (ref.unified) return unifiedActivity(ref, mark, visibleText);
   const readStatus = { malformed: 0 };
   const { rows: previous, ts: since } = normaliseMark(mark);
   const chat = [...readJsonl(ref.transcriptPath, true, readStatus)];
@@ -169,14 +183,14 @@ export function activitySince(ref, mark) {
     if (i < from) continue;
     const role = r.type === "user" ? "user" : r.type === "assistant" ? "assistant" : null;
     if (!role) continue; // system, reasoning and tool_result never reach the delta
-    const text = extractText(r.content);
+    const text = visibleText(role, r.content);
     // Two different kinds of noise, and only one of them is about who wrote it.
     // What Grok wraps around the conversation is never conversation, whichever
     // role it lands on: a `[Turnweave Context Update]` echoed back from an assistant
     // row is our own previous delta being fed into the next one. The handoff
     // skill's instructions are different: they arrive as a user turn, and an
     // assistant quoting them is discussing the protocol, which is real content.
-    if (!text || isNoise(text) || (role === "user" && isTurnweaveProtocolNoise(text))) continue;
+    if (!text) continue;
     messages.push({ role, text, at: null });
   }
   const patchedFiles = new Set();
@@ -198,18 +212,17 @@ export function activitySince(ref, mark) {
  * its summary. Folders we cannot read a single id from mean the format moved.
  */
 export function discoveryProbe(projectDir) {
+  const unified = unifiedSessions(projectDir).length;
   let entries;
   try {
     entries = fs.readdirSync(sessionsRoot(projectDir), { withFileTypes: true }).filter((e) => e.isDirectory());
-  } catch {
-    return { status: "none", examined: 0, recognised: 0 };
-  }
-  if (!entries.length) return { status: "none", examined: 0, recognised: 0 };
-  let recognised = 0;
+  } catch { entries = []; }
+  if (!entries.length && !unified) return { status: "none", examined: 0, recognised: 0 };
+  let recognised = unified;
   for (const e of entries) {
     if (readJson(path.join(sessionsRoot(projectDir), e.name, "summary.json"))?.info?.id) recognised++;
   }
-  return { status: recognised > 0 ? "readable" : "blind", examined: entries.length, recognised };
+  return { status: recognised > 0 ? "readable" : "blind", examined: entries.length + unified, recognised };
 }
 
 /**
@@ -243,7 +256,9 @@ export function adoptStartedSession(projectDir, { startedAt, childPid } = {}) {
   // it identifies our child perfectly while it runs and tells us nothing once it
   // has exited, which is exactly why linking happens in both phases. After exit
   // the evidence left on disk is the session directory's own start time.
-  return sessionsStartedSince(projectDir, startedAt);
+  const unified = unifiedSessions(projectDir).filter(ref => !startedAt || ref.createdAt >= startedAt);
+  const seen = new Set(unified.map(ref => ref.id));
+  return [...unified, ...sessionsStartedSince(projectDir, startedAt).filter(ref => !seen.has(ref.id))];
 }
 
 /** Session directories for this project whose recorded start is at or after `startedAt`. */
@@ -285,6 +300,7 @@ function sessionsStartedSince(projectDir, startedAt) {
  * so both are probed and the worse of the two is reported.
  */
 export function parseProbe(ref) {
+  if (ref?.unified) return unifiedProbe(ref);
   const chat = { ...probeJsonl(ref?.transcriptPath, (r) => typeof r.type === "string" && "content" in r), detail: "chat_history.jsonl" };
   const events = { ...probeJsonl(ref?.eventsPath, (r) => typeof r.type === "string"), detail: "events.jsonl" };
   const worse = rank(events.status) > rank(chat.status) ? events : chat;
@@ -296,6 +312,7 @@ const rank = (status) => SEVERITY[status] ?? 0;
 
 /** A turn_ended event after the handoff request means the agent is idle. */
 export function idleAfter(ref, sinceIso) {
+  if (ref?.unified) return false;
   for (const e of readJsonl(ref.eventsPath)) {
     if (e.type !== "turn_ended") continue;
     if (!sinceIso || (e.ts && e.ts > sinceIso)) return true;
@@ -434,6 +451,7 @@ export const capabilities = {
  * and the distinction is the whole reason this returns three values.
  */
 export function observeAudit(ref) {
+  if (ref?.unified) return { commandArgs: null, duration: null };
   let sawTool = false;
   let args = false;
   let duration = false;
@@ -460,6 +478,7 @@ export function observeAudit(ref) {
  * separating the agent's edits from the human's.
  */
 export function auditSince(ref, mark) {
+  if (ref?.unified) return { commands: [], filesRead: [], filesChanged: [], dropped: 0 };
   // Retain earlier starts for pairing with a newly persisted completion.
   const { ts: since } = normaliseMark(mark);
   const commands = [];

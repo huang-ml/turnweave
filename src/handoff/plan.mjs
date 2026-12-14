@@ -73,7 +73,7 @@ export function planHandoff(projectDir, s, {
     if (context) {
       out += "\n\nProject references are snapshots. Respect the receiving agent's instructions, verify live files and consult the checkpoint for omitted references.";
     }
-    if (adopted) {
+    if (adopted && (!sourceRef || sourceRef.transcriptPath)) {
       out += sourceRef?.transcriptPath
         ? `\n\nFull transcript of the adopted ${sourceAdapter.displayName} session: ${sourceRef.transcriptPath}` +
           "\nRead it if you need more detail than this bounded delta."

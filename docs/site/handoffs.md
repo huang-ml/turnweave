@@ -4,6 +4,12 @@
 
 A handoff connects two native conversations in the same lane. It can carry the departing agent's summary, decisions, open questions and conversation excerpts. Each agent keeps its own session ID, credentials, tools, plugins and permissions. Use the same working directory for both agents to keep uncommitted edits visible.
 
+## Grok sessions
+
+Turnweave reads legacy Grok JSONL files and detects unified Grok 2 sessions by ID and primary workspace. For a unified session it calls `grok export` to read conversation text. Check the handoff with `--dry-run --show-content` in a private terminal. The Markdown export uses headings to indicate speakers. A message with the same headings can be ambiguous.
+
+Unified exports lack the legacy tool events, per-file audit and reliable end-of-turn signal. Exit Grok manually when prompted. The next agent can still receive your summary, conversation and Git changes.
+
 ## Choose an existing Claude Code session
 
 Open a terminal in the directory where you ran Claude Code. A saved transcript is enough for the text-only path, even if Claude has stopped working.
