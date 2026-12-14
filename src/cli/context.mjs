@@ -58,7 +58,7 @@ export function contextCommand(projectDir, argv) {
   if (!["scan", "inspect", "diff", "sync"].includes(cmd)) throw problem(usage);
   const { positionals, values } = parseArgs({ args, allowPositionals: true, strict: true, options: cmd === "sync"
     ? { skill: { type: "string" }, apply: toggle, json: toggle, "show-content": toggle }
-    : { ...contextFlags, json: toggle, prepared: toggle } });
+    : { ...contextFlags, json: toggle, prepared: toggle, "no-project": toggle } });
   const [from, target] = positionals;
   if (positionals.length > (cmd === "scan" ? 1 : 2) || (cmd !== "scan" && !from) ||
       (["diff", "sync"].includes(cmd) && !target) || (target && target === from)) throw problem(usage);
@@ -74,7 +74,7 @@ export function contextCommand(projectDir, argv) {
   if (cmd === "scan" && values["show-content"]) throw problem("Use context inspect --show-content to read selected text.");
   if (values.prepared && cmd !== "diff") throw problem("Use context diff <from> <to> --prepared.");
   if (!from && Object.keys(values).some(k => k !== "json")) throw problem("Choose an agent before selecting context options.");
-  const options = { ...contextOptions(values), includeProject: true };
+  const options = { ...contextOptions(values), includeProject: !values["no-project"] };
   const reports = (from ? [from] : Object.keys(agents)).map(agent => collectContext(projectDir, agent, target, options, true));
   if (values.prepared) {
     const lane = assertHandoffWorkspace(projectDir);

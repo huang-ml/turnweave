@@ -43,4 +43,5 @@ test("the reference covers every CLI command without contacting a publishing ser
     cwd: root, encoding: "utf8", env: { ...process.env, CONTENT_API_URL: "", CONTENT_API_TOKEN: "" },
   });
   assert.match(output, /Dry run: nothing published\./);
+  assert.match(output, /^project-context: 4 commands,/m);
 });

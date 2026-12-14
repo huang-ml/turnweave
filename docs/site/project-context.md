@@ -1,3 +1,5 @@
+> Review instructions, skills, MCP names and selected Claude memory before switching agents.
+
 # Project context
 
 Turnweave can attach a snapshot of a project's instructions to one handoff. Each agent keeps its own runtime, trust settings, tools, hooks and permissions. The default handoff reads no additional project instructions or memory.
@@ -52,10 +54,12 @@ Replace `REVIEW_HASH` with the digest from the preview. The optional hash covers
 ## Claude memory
 
 ```sh
-turnweave context inspect claude --include-memory --memory-note decisions.md
+turnweave context inspect claude codex --no-project --include-memory --memory-note decisions.md
 turnweave handoff codex --from claude --session "$session_id" --no-import \
   --include-memory --memory-note decisions.md --dry-run
 ```
+
+For a handoff without `--include-project`, pass `--no-project` to `context inspect` or `context diff` to match its selection. Specify the target to get a review hash for that route.
 
 The index is limited to the first 200 lines or 25 KiB. Add `--full-memory` to request the full index within the combined limit. Only notes explicitly named with `--memory-note` are added. No link traversal or background synchronization occurs.
 

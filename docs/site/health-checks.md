@@ -8,7 +8,9 @@ That distinction runs through this whole tool. A binary existing is not an agent
 
 ## Verify is the strict version
 
-`turnweave verify` exists for releases and CI. It smoke-tests every installed agent, checks each session and discovery reader, and walks **every directed route** between installed agents — five agents means twenty routes, because Claude to Codex is not the same path as Codex to Claude. It exits non-zero if a single one fails, and `--json` makes it usable from a script.
+`turnweave verify` checks each installed agent's response, the session readers and the configuration of every directed route. `--all` requires all five agents and 20 routes. A failed check produces a nonzero exit code. Use `--json` for a machine-readable report.
+
+Live probes use a separate temporary directory so a diagnostic conversation does not replace the latest project session. Each CLI must exit successfully and return the exact requested answer. Reports show a short failure category and omit the provider's raw output. For access errors, check the provider directly in its CLI. Test actual handoffs separately.
 
 It also fails when the native locking backend cannot actually acquire and release a lock, probed in a bounded temporary process. Installation is not evidence that mutations work.
 

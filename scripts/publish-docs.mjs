@@ -31,6 +31,7 @@ const PAGES = [
   { group: "Start here", slug: "getting-started", title: "Getting started", match: [/^turnweave$/, /^turnweave (claude|codex|grok|antigravity|opencode)\b/] },
 
   { group: "Everyday use", slug: "handoffs", title: "Handoffs", match: [/^turnweave (sessions|handoff|inspect|unlink)\b/] },
+  { group: "Everyday use", slug: "project-context", title: "Project context", match: [/^turnweave context\b/] },
   { group: "Everyday use", slug: "lanes", title: "Lanes and worktrees", match: [/^turnweave lane\b/] },
   { group: "Everyday use", slug: "observing", title: "Status, search and watch", match: [/^turnweave (status|search|watch)\b/] },
   { group: "Everyday use", slug: "health-checks", title: "Doctor, verify and eval", match: [/^turnweave (doctor|verify|eval)\b/] },

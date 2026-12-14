@@ -1,21 +1,28 @@
-> Release gates that bind their result to the exact commit and packages they checked.
+> Prepare a release from a tested commit and verify both package archives before publication.
 
 # Release gates
 
-These commands exist because of a specific mistake. A release shipped with notes describing features that had gone out two months earlier — the notes had been written from a session summary rather than from the diff between two tags.
+## Check the candidate
 
-## Checking
+Use `git describe --tags --abbrev=0` and compare the implementation with the preceding release. Match each changelog entry to changed files in `docs/release-evidence.json`. The check validates the tag, commit, entry hashes and paths. Review the wording against the diff to verify what each change does.
 
-`turnweave release-check` verifies the release gates; `--ci` additionally checks HEAD on GitHub. `--evidence` verifies local acceptance without calling agents or GitHub, which is the fast path when you only want to know whether recorded evidence still holds.
+Run `node bin/turnweave.mjs release-check --ci` from a clean checkout. The latest CI run for that commit must finish successfully, including every job. Review any failures before continuing.
 
-## Preparing
+## Prepare the packages
 
-`turnweave release-prepare` runs the acceptance gates and records evidence bound to the exact commit, toolchain and both package hashes. Publish-time verification then rejects evidence that is missing, stale, or no longer matches what is about to be published.
+Run `node bin/turnweave.mjs release-prepare` on the final commit before signing in to npm. It checks the test suite, syntax, deterministic evaluations, installed CLI and MCP packages, dependencies, CI, scoped GitHub packages and the native Claude Code to Codex import.
 
-That binding is the whole idea. A passing test run is a fact about a particular tree; evidence that does not name the tree it came from is a claim, and claims are what produced the mistake in the first place.
+The stable profile also requires real answers from all five agents, configuration checks for all 20 directed routes and a live synthetic recall evaluation in Codex. These calls can use provider quota. Exercise repeated switches and a three-agent chain separately. A response to a test prompt cannot prove that a full handoff arrived.
 
-## The part no command enforces
+Use `--beta` only for matching prerelease versions with the beta distribution tag. A beta receipt cannot authorize a stable release.
 
-The release checklist in this repository says to identify the previous tag, write the changelog only from the actual implementation diff, and never turn a session summary or roadmap into current release notes — every entry must be attributable to a changed file.
+## Verify and publish
 
-No test enforces that. It is the kind of thing only a habit catches, which is why it is written down where the person doing the release will read it.
+A successful run records a private receipt in the local Turnweave store. It binds the checkout, commit, Node and npm versions, platform, architecture and SHA-256 of both compressed packages. A failed run clears prior acceptance for that checkout.
+
+```sh
+node bin/turnweave.mjs release-check --evidence --json
+npm run build:release
+```
+
+Keep the same checkout and toolchain. The npm publication hooks recheck the receipt locally. If the tree or package bytes change, or 24 hours pass since preparation started, run preparation again. Verify the generated checksums. Publish the MCP companion first, confirm its registry version and integrity, then publish the CLI. Check the distribution tags and install both packages in a clean prefix.

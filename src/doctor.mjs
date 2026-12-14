@@ -29,6 +29,7 @@ import { AGENT_IDS, adapterFor } from "./agents/index.mjs";
 import { installHooks as installCodexHooks, hooksPath as codexHooksPath, installedAllowRule, TURNWEAVE_ALLOW_RULE } from "./agents/codex.mjs";
 import { projectIdentity, projectStoreDir, runtimeStoreDir, storageHome, inspectMigrationReceipts } from "./storage.mjs";
 import { kernelLockHealth } from "./locking.mjs";
+import { runSmoke } from "./smoke.mjs";
 
 const REPO_ROOT = path.join(path.dirname(fileURLToPath(import.meta.url)), "..");
 
@@ -112,10 +113,7 @@ function anyRouteReady(r) {
 
 function smoke(agentId, health) {
   if (!health.version) return { ok: false, detail: "not installed" };
-  const { cmd, args } = adapterFor(agentId).smokeCommand();
-  const out = tryExec(cmd, args, { timeout: 60000 });
-  if (out === null) return { ok: false, detail: "no answer (auth, network or a changed headless flag)" };
-  return { ok: out.includes("turnweave-ok"), detail: out.slice(0, 120) };
+  return runSmoke(adapterFor(agentId).smokeCommand());
 }
 
 export function collect(projectDir) {

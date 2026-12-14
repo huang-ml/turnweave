@@ -5,6 +5,7 @@
 - Preview and compare project instructions, scoped rules, portable skills and MCP server names across the five built-in agents. Select files per handoff and compare the current project with the last prepared snapshot.
 - Locate Claude memory from subdirectories and worktrees. Honor configured locations, limit the default snapshot and allow explicit notes or a full index.
 - Explain that the first official Codex import can preserve previous tool results. Test the difference between historical file contents and the current project snapshot.
+- Run live probes outside the project, require the expected reply and report failures without printing provider output.
 - Validate matching stable packages and tags, require native checks alongside the live gates and support dry runs of the npm publication hooks.
 - Document the project context commands and update localized quick starts.
 

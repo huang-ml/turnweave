@@ -145,6 +145,23 @@ test("memory startup boundary, explicit notes, full opt-in and trusted custom lo
   run(dir, [...args, "--memory-note", "notes.md"], false);
 });
 
+test("memory-only previews and prepared diffs use the exact handoff selection", () => {
+  const { dir, args } = fixture();
+  write(dir, ".claude/CLAUDE.md", "UNRELATED_INSTRUCTIONS");
+  write(dir, "AGENTS.md", "OTHER_INSTRUCTIONS");
+  const memory = path.join(root, "memory-only");
+  write(memory, "MEMORY.md", "SELECTED_MEMORY");
+  const flags = ["--include-memory", "--memory-dir", memory];
+  const preview = query(dir, "inspect", "claude", "codex", "--no-project", ...flags);
+  assert.deepEqual(preview.files.map(f => f.path), ["memory/MEMORY.md"]);
+  run(dir, [...args, ...flags, "--context-hash", preview.hash]);
+  assert.match(pending(dir), /SELECTED_MEMORY/);
+  assert.doesNotMatch(pending(dir), /UNRELATED_INSTRUCTIONS|OTHER_INSTRUCTIONS/);
+  write(memory, "MEMORY.md", "UPDATED_MEMORY");
+  const report = query(dir, "diff", "claude", "codex", "--no-project", "--prepared", ...flags);
+  assert.deepEqual(report.prepared, { added: [], changed: ["memory/MEMORY.md"], common: [], removed: [] });
+});
+
 test("compare MCP names without exporting settings, credentials or commands", () => {
   const { dir, args } = fixture();
   write(dir, ".mcp.json", JSON.stringify({ mcpServers: {

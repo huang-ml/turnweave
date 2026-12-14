@@ -75,6 +75,7 @@ ${cmd("watch --policy read-only")}Stream status changes as JSON lines; no automa
 ${cmd("context scan [agent]")}List project references, skills and MCP names without content
 ${cmd("context inspect <agent> [target]")}Inspect files and sizes. Use --show-content to review selected text
 ${cmd("context diff <from> <to>")}Compare project support. Add --prepared to compare with the last snapshot
+${cont}Use --no-project to match a handoff without project instructions
 ${cmd("context sync <from> <to>")}Review a --skill NAME conversion. Add --apply to install Markdown
 ${cont}Use --json for machine-readable context reports
 ${cmd("sessions <claude|codex> [--json]")}List project session IDs and modification times

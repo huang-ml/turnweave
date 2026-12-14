@@ -39,6 +39,16 @@
       "rationale": "The real helper fixture distinguishes current project text from tool output recorded before a file changed."
     },
     {
+      "sha256": "555898ab20075aee8c1d07046dad3654d1d475b13016800f59a88c71ce2009f8",
+      "files": [
+        "src/smoke.mjs",
+        "src/doctor.mjs",
+        "test/smoke.test.mjs",
+        "docs/site/health-checks.md"
+      ],
+      "rationale": "Real CLI responses are checked in a temporary directory. Tests cover prompt echoes, process failures, fixed diagnostics and cleanup."
+    },
+    {
       "sha256": "c30a66ae475d5da4d0d218ff8fc2c3730f786aabebb1aef1cf1bc0b6fa0b6889",
       "files": [
         "src/release-evidence.mjs",
@@ -60,6 +70,9 @@
         "docs/site/project-context.md",
         "docs/site/handoffs.md",
         "docs/DEVELOPMENT.md",
+        "scripts/publish-docs.mjs",
+        "test/docs.test.mjs",
+        "docs/site/releasing.md",
         "docs/i18n/README.de.md",
         "docs/i18n/README.es.md",
         "docs/i18n/README.fr.md",

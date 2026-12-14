@@ -66,7 +66,7 @@ export function collectContext(projectDir, from, target, options = {}, inspect =
     ...(memory && { memory: { origin: memory.origin, limited: memory.limited } }) };
   if (inspect && target) {
     const dest = environment(projectDir, target, { paths: options.paths });
-    const targetFiles = instructions(dest).selected.map(metadata);
+    const targetFiles = includeProject ? instructions(dest).selected.map(metadata) : [];
     result.compatibility = { ...compare(source, inventory(dest)), instructions: differences(targetFiles, selected.map(metadata)) };
     result.warnings.push(...dest.warnings);
   }
