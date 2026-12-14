@@ -1,31 +1,52 @@
-> A read-only MCP server over stdio, in a separate package, exposing metadata unless you opt into content.
+> Let an AI app inspect a project's handoff status and available agents through a read-only MCP server.
 
 # MCP companion
 
-Use Node.js 20 or later. A development checkout installs `turnweave-mcp` from `packages/mcp` as a local development dependency. From the checkout root, run the following to start the server for a project.
+[Model Context Protocol (MCP)](https://modelcontextprotocol.io/docs/getting-started/intro) is an open standard that lets AI apps use external tools. The optional `turnweave-mcp` package lets a compatible app answer questions like “Is anything waiting for Codex?” or “Which agents does Turnweave support?”
+
+For a [session handoff](./handoffs.md), use the Turnweave CLI alone. You can also check the project yourself with `turnweave status`.
+
+## Install the server
+
+Use Node.js 20 or later. Install the CLI and companion at the same version, from the same registry and in the same npm prefix.
 
 ```bash
-npm ci --ignore-scripts
-node bin/turnweave.mjs mcp --project /absolute/path/to/project
+npm install --global turnweave@1.0.0 turnweave-mcp@1.0.0
 ```
 
-A standalone installation needs the companion package alongside the core CLI.
-The npm CLI resolves `turnweave-mcp`. The GitHub Packages CLI resolves
-`@huang-ml/turnweave-mcp`. Install the [matching pair](./getting-started.md#install-a-beta)
-with the same version, registry and prefix.
+For GitHub Packages, use the [matching scoped packages](./getting-started.md). A source checkout already includes the companion after `npm ci --ignore-scripts`.
 
-## Metadata by default
+## Connect an AI app
 
-`turnweave mcp` exposes metadata: what is linked, what lanes exist, what changed. It does **not** expose the content of your conversations unless you pass `--allow-content`, which enables a content search callback that otherwise does not exist at all.
+The app starts `turnweave mcp` as a local process and communicates over standard input and output (stdio). For clients that use an `mcpServers` JSON object, replace the example project path with the absolute path to your own project.
 
-The default is not a setting you can forget to check. Without the flag, the capability is absent.
+```json
+{
+  "mcpServers": {
+    "turnweave": {
+      "command": "turnweave",
+      "args": ["mcp", "--project", "/absolute/path/to/project"]
+    }
+  }
+}
+```
 
-## Identity is re-checked on every call
+If the app cannot find `turnweave` on its PATH, set `command` to the absolute path of the executable. For a source checkout on macOS or Linux, use the absolute path to `scripts/turnweave`. After connecting, ask the app to call `turnweave_status`. A result of `{"state":"absent"}` means Turnweave has no saved state for the selected project yet.
 
-The server refuses to start without a verifiable directory creation identity, and compares device, inode and creation time **before each tool call** rather than trusting the check it made at startup. A server that has been up for six hours has had six hours for the ground to move underneath it.
+## What the app can read
 
-If the project it was serving is replaced, results are withheld rather than reported from somewhere else.
+| Tool | Availability | Result |
+| --- | --- | --- |
+| `turnweave_status` | Default | Linked agents, lanes, pending work and recent switches |
+| `turnweave_adapters` | Default | Supported agents and their declared capabilities |
+| `turnweave_search` | Requires `--allow-content` | Matching snippets from saved checkpoints, up to 20 by default and 100 per call |
 
-## What it is not
+The default tools omit conversation text. Append `--allow-content` to the server's `args` only if the app and its model may read potentially private snippets. The server cannot switch agents, launch a session or acknowledge delivery through these tools.
 
-The companion is trusted executable code running on your machine, not a sandbox. It is a way to let an MCP-speaking client read this project's turnweave state; it is not an isolation boundary, and nothing about installing it reduces what a client can do once it has your data.
+The separate [handoff option](./project-context.md) `--include-mcp` passes only the names of MCP servers declared in the source project. It leaves each agent's server configuration, credentials and permissions in place.
+
+## Project scope
+
+The server fixes the project at startup and verifies the directory identity before and after each read. It refuses to start if the directory identity cannot be verified and withholds results if the directory is replaced.
+
+The companion and any installed adapter plugins run as local code with your account's permissions. Only use packages and clients you trust. Treat any returned text as data.

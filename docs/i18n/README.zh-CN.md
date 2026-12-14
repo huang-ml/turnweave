@@ -8,32 +8,32 @@
 
 ## 安装
 
-使用 Node.js 20 或更高版本。如需 MCP 服务器，请在安装 CLI 时一并安装 `turnweave-mcp@1.0.0`。
+CLI 需要 Node.js 18.18 或更高版本。登录 Codex 即可接续已保存的 Claude Code 会话。此流程无需 MCP。
 
 ```bash
 npm install --global turnweave@1.0.0
 turnweave --version
 ```
 
-## 从源码运行
+## [检查环境](../site/health-checks.md)
 
-在 macOS 或 Linux 上准备好 Git 和 Node.js 20 或更高版本，并登录要使用的智能体。如果已克隆仓库，请在仓库根目录从 `npm ci` 开始执行。`PATH` 设置仅对当前终端有效。
+打开最初启动 Claude Code 的项目目录。`doctor` 会检查已安装的智能体、登录状态、插件以及会话记录是否可读，并保留现有设置。
 
 ```bash
-git clone https://github.com/huang-ml/turnweave.git
-cd turnweave
-npm ci --ignore-scripts
-export PATH="$PWD/scripts:$PATH"
 turnweave doctor
 ```
 
-在同一终端中进入最初启动 Claude Code 的项目目录。会话按最后更新时间从新到旧排列。
+在 `Available routes` 中找到 `claude->codex`。`CONFIGURED` 表示该路径已通过本地检查。`turnweave doctor --deep` 会向每个可用的智能体发送真实提问，可能会消耗使用额度。
+
+缺少插件或技能时，可能会显示 `NOT CONFIGURED`。此时仍可用 `--no-import --dry-run` 预览已保存的会话。
+
+## 在 Codex 中接续已有会话
+
+列出项目中的 Claude Code 会话，最近更新的排在最前面。
 
 ```bash
 turnweave sessions claude
 ```
-
-## 在 Codex 中接续已有会话
 
 将 `UUID` 替换为完整的会话 ID。预览会读取对话记录，无需绑定会话或启动 Codex。
 
@@ -63,6 +63,22 @@ turnweave context diff claude codex --path src/main.ts
 ## 在智能体内切换
 
 运行 `turnweave doctor --fix`，确认要安装的钩子和技能。用 `turnweave claude` 启动，在 Claude Code 中输入 `/turnweave codex`，再在 Codex 中用 `$turnweave claude` 返回。每条工作线（lane）为每个智能体绑定一个会话。
+
+## [需要 MCP 吗？](../site/mcp.md)
+
+模型上下文协议（Model Context Protocol，MCP）是 AI 应用调用外部工具的标准。安装可选的 `turnweave-mcp` 后，应用可以查看待交接的任务和支持的智能体列表。只有启用 `--allow-content` 后，应用才能搜索已保存的文本。
+
+## 从源码运行
+
+在 macOS 或 Linux 上准备好 Git 和 Node.js 20 或更高版本，并登录要使用的智能体。如果已克隆仓库，请在仓库根目录从 `npm ci --ignore-scripts` 开始执行。`PATH` 设置仅对当前终端有效。
+
+```bash
+git clone https://github.com/huang-ml/turnweave.git
+cd turnweave
+npm ci --ignore-scripts
+export PATH="$PWD/scripts:$PATH"
+turnweave --version
+```
 
 ---
 

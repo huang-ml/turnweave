@@ -8,32 +8,32 @@
 
 ## 설치
 
-Node.js 20 이상을 사용하세요. MCP 서버가 필요하면 CLI와 함께 `turnweave-mcp@1.0.0`도 설치하세요.
+CLI를 사용하려면 Node.js 18.18 이상이 필요합니다. 저장한 Claude Code 세션을 이어 가려면 Codex에 로그인하세요. 이 과정에는 MCP가 필요하지 않습니다.
 
 ```bash
 npm install --global turnweave@1.0.0
 turnweave --version
 ```
 
-## 소스에서 실행하기
+## [환경 확인하기](../site/health-checks.md)
 
-macOS 또는 Linux에서 Git과 Node.js 20 이상을 준비하고 사용할 에이전트에 로그인하세요. 이미 저장소를 복제했다면 최상위 디렉터리에서 `npm ci`부터 실행하세요. `PATH` 설정은 현재 터미널에만 적용됩니다.
+Claude Code를 실행했던 프로젝트 디렉터리를 여세요. `doctor`는 설정을 변경하지 않고 설치된 에이전트, 로그인 상태, 플러그인과 세션 기록을 읽을 수 있는지 확인합니다.
 
 ```bash
-git clone https://github.com/huang-ml/turnweave.git
-cd turnweave
-npm ci --ignore-scripts
-export PATH="$PWD/scripts:$PATH"
 turnweave doctor
 ```
 
-같은 터미널에서 처음 Claude Code를 실행한 프로젝트 디렉터리로 이동하세요. 최근에 업데이트된 세션부터 표시됩니다.
+`Available routes`에서 `claude->codex`를 찾으세요. `CONFIGURED`는 해당 경로가 로컬 검사를 통과했다는 뜻입니다. `turnweave doctor --deep`은 사용 가능한 각 에이전트에 실제 질문을 보내므로 사용량이 차감될 수 있습니다.
+
+플러그인이나 스킬이 없으면 `NOT CONFIGURED`가 표시될 수 있습니다. 이 경우에도 `--no-import --dry-run`으로 저장한 세션을 미리 볼 수 있습니다.
+
+## 저장한 세션을 Codex에서 이어 가기
+
+프로젝트의 Claude Code 세션을 최근에 업데이트된 순서로 표시하세요.
 
 ```bash
 turnweave sessions claude
 ```
-
-## 저장한 세션을 Codex에서 이어 가기
 
 `UUID`를 전체 세션 ID로 바꾸세요. 미리보기는 대화 기록을 읽기만 하며 세션을 연결하거나 Codex를 실행하지 않습니다.
 
@@ -63,6 +63,22 @@ turnweave context diff claude codex --path src/main.ts
 ## 에이전트 안에서 전환하기
 
 `turnweave doctor --fix`로 훅과 스킬을 확인하고 설치하세요. `turnweave claude`로 시작해 Claude Code에서 `/turnweave codex`를 입력하세요. Codex에서 `$turnweave claude`를 입력하면 돌아옵니다. 각 작업 레인에는 에이전트마다 세션 하나를 연결할 수 있습니다.
+
+## [MCP가 필요한가요?](../site/mcp.md)
+
+Model Context Protocol(MCP)은 AI 앱이 외부 도구를 호출할 수 있게 해 주는 표준입니다. 선택 패키지인 `turnweave-mcp`를 설치하면 앱에서 대기 중인 인계 작업과 지원되는 에이전트 목록을 확인할 수 있습니다. 저장된 텍스트를 검색하려면 `--allow-content`를 활성화해야 합니다.
+
+## 소스에서 실행하기
+
+macOS 또는 Linux에서 Git과 Node.js 20 이상을 준비하고 사용할 에이전트에 로그인하세요. 이미 저장소를 복제했다면 최상위 디렉터리에서 `npm ci --ignore-scripts`부터 실행하세요. `PATH` 설정은 현재 터미널에만 적용됩니다.
+
+```bash
+git clone https://github.com/huang-ml/turnweave.git
+cd turnweave
+npm ci --ignore-scripts
+export PATH="$PWD/scripts:$PATH"
+turnweave --version
+```
 
 ---
 

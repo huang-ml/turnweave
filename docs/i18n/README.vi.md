@@ -8,32 +8,32 @@
 
 ## Cài đặt
 
-Dùng Node.js 20 trở lên. Nếu cần máy chủ MCP, cài thêm `turnweave-mcp@1.0.0` cùng với CLI.
+Turnweave CLI cần Node.js 18.18 trở lên. Đăng nhập Codex để làm tiếp một phiên Claude Code đã lưu. Bạn không cần cài MCP để chuyển phiên.
 
 ```bash
 npm install --global turnweave@1.0.0
 turnweave --version
 ```
 
-## Chạy từ mã nguồn
+## [Kiểm tra môi trường](../site/health-checks.md)
 
-Cần Git và Node.js 20 trở lên trên macOS hoặc Linux. Hãy đăng nhập các agent cần dùng. Nếu đã có mã nguồn, bắt đầu từ lệnh `npm ci` trong thư mục gốc của Turnweave. Thiết lập `PATH` chỉ có hiệu lực trong terminal hiện tại.
+Mở thư mục dự án nơi bạn đã chạy Claude Code. Lệnh `doctor` kiểm tra các agent đã cài, trạng thái đăng nhập, plugin và khả năng đọc lịch sử phiên mà không thay đổi cấu hình.
 
 ```bash
-git clone https://github.com/huang-ml/turnweave.git
-cd turnweave
-npm ci --ignore-scripts
-export PATH="$PWD/scripts:$PATH"
 turnweave doctor
 ```
 
-Trong cùng terminal, chuyển đến đúng thư mục dự án nơi bạn đã mở Claude Code. Danh sách phiên được sắp theo lần cập nhật gần nhất.
+Tìm dòng `claude->codex` trong mục `Available routes`. `CONFIGURED` nghĩa là bước kiểm tra trên máy đã đạt. Lệnh `turnweave doctor --deep` gửi câu hỏi thật đến từng agent và có thể tiêu tốn hạn mức.
+
+Nếu thiếu plugin hoặc skill, bạn có thể thấy `NOT CONFIGURED`. Bạn vẫn có thể xem trước phiên đã lưu bằng `--no-import --dry-run`.
+
+## Mở lại công việc trong Codex
+
+Liệt kê các phiên Claude Code của dự án. Phiên cập nhật gần nhất sẽ hiện đầu tiên.
 
 ```bash
 turnweave sessions claude
 ```
-
-## Mở lại công việc trong Codex
 
 Thay `UUID` bằng ID đầy đủ của phiên cần chuyển. Bước xem trước chỉ đọc cuộc trò chuyện, chưa liên kết phiên hay mở Codex.
 
@@ -63,6 +63,22 @@ turnweave context diff claude codex --path src/main.ts
 ## Chuyển ngay trong agent
 
 Chạy `turnweave doctor --fix` để xem và xác nhận cài đặt các hook và skill. Mở `turnweave claude`, gõ `/turnweave codex` trong Claude Code và dùng `$turnweave claude` trong Codex để quay lại. Mỗi luồng công việc (lane) liên kết một phiên của mỗi agent.
+
+## [Có cần MCP không?](../site/mcp.md)
+
+Model Context Protocol (MCP) là chuẩn giúp ứng dụng AI gọi công cụ bên ngoài. Cài thêm `turnweave-mcp` nếu muốn ứng dụng kiểm tra công việc đang chờ chuyển hoặc liệt kê các agent được hỗ trợ. Ứng dụng chỉ có thể tìm kiếm trong nội dung đã lưu khi bạn bật `--allow-content`.
+
+## Chạy từ mã nguồn
+
+Cần Git và Node.js 20 trở lên trên macOS hoặc Linux. Hãy đăng nhập các agent cần dùng. Nếu đã có mã nguồn, bắt đầu từ lệnh `npm ci --ignore-scripts` trong thư mục gốc của Turnweave. Thiết lập `PATH` chỉ có hiệu lực trong terminal hiện tại.
+
+```bash
+git clone https://github.com/huang-ml/turnweave.git
+cd turnweave
+npm ci --ignore-scripts
+export PATH="$PWD/scripts:$PATH"
+turnweave --version
+```
 
 ---
 

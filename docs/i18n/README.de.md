@@ -8,32 +8,32 @@
 
 ## Installation
 
-Verwende Node.js 20 oder neuer. Für den optionalen MCP-Server installiere zusätzlich zur CLI `turnweave-mcp@1.0.0`.
+Die CLI benötigt Node.js ab Version 18.18. Melde dich bei Codex an, um eine gespeicherte Claude-Code-Sitzung fortzusetzen. Dafür brauchst du kein MCP.
 
 ```bash
 npm install --global turnweave@1.0.0
 turnweave --version
 ```
 
-## Aus dem Quellcode starten
+## [Einrichtung prüfen](../site/health-checks.md)
 
-Nutze Git und Node.js 20 oder neuer unter macOS oder Linux und melde dich bei deinen Agenten an. Wenn du das Repository bereits geklont hast, beginne im Stammverzeichnis mit `npm ci`. Die Änderung an `PATH` gilt nur für das aktuelle Terminal.
+Öffne das Projektverzeichnis, in dem du Claude Code gestartet hast. `doctor` prüft die installierten Agenten, den Anmeldestatus, die Plugins und die Lesbarkeit der Sitzungsdateien, ohne deine Einstellungen zu ändern.
 
 ```bash
-git clone https://github.com/huang-ml/turnweave.git
-cd turnweave
-npm ci --ignore-scripts
-export PATH="$PWD/scripts:$PATH"
 turnweave doctor
 ```
 
-Wechsle im selben Terminal in das Projektverzeichnis, in dem du Claude Code gestartet hast. Die zuletzt aktualisierte Sitzung steht ganz oben.
+Suche unter `Available routes` nach `claude->codex`. `CONFIGURED` bedeutet, dass die lokalen Prüfungen für diesen Wechsel erfolgreich waren. `turnweave doctor --deep` stellt jedem verfügbaren Agenten eine echte Frage und kann dein Kontingent belasten.
+
+Fehlt ein Plugin oder ein Skill, kann `NOT CONFIGURED` erscheinen. Mit `--no-import --dry-run` kannst du trotzdem eine Vorschau einer gespeicherten Sitzung anzeigen.
+
+## Eine Sitzung in Codex fortsetzen
+
+Liste die Claude-Code-Sitzungen des Projekts auf. Die zuletzt aktualisierte Sitzung steht ganz oben.
 
 ```bash
 turnweave sessions claude
 ```
-
-## Eine Sitzung in Codex fortsetzen
 
 Ersetze `UUID` durch die vollständige Sitzungs-ID. Die Vorschau liest den Gesprächsverlauf, ohne Sitzungen zu verknüpfen oder Codex zu starten.
 
@@ -63,6 +63,22 @@ turnweave context diff claude codex --path src/main.ts
 ## Direkt im Agenten wechseln
 
 Prüfe und installiere die Hooks und Skills mit `turnweave doctor --fix`. Starte `turnweave claude` und gib in Claude Code `/turnweave codex` ein. Mit `$turnweave claude` kehrst du aus Codex zurück. Jede Arbeitslinie (Lane) verknüpft eine Sitzung pro Agent.
+
+## [Brauche ich MCP?](../site/mcp.md)
+
+Über das Model Context Protocol (MCP) können KI-Anwendungen externe Werkzeuge aufrufen. Mit dem optionalen Paket `turnweave-mcp` kann eine Anwendung ausstehende Übergaben prüfen und unterstützte Agenten auflisten. Die Suche in gespeicherten Texten erfordert `--allow-content`.
+
+## Aus dem Quellcode starten
+
+Nutze Git und Node.js 20 oder neuer unter macOS oder Linux und melde dich bei deinen Agenten an. Wenn du das Repository bereits geklont hast, beginne im Stammverzeichnis mit `npm ci --ignore-scripts`. Die Änderung an `PATH` gilt nur für das aktuelle Terminal.
+
+```bash
+git clone https://github.com/huang-ml/turnweave.git
+cd turnweave
+npm ci --ignore-scripts
+export PATH="$PWD/scripts:$PATH"
+turnweave --version
+```
 
 ---
 

@@ -8,32 +8,32 @@
 
 ## Install
 
-Use Node.js 20 or later. For the optional MCP server, install `turnweave-mcp@1.0.0` alongside the CLI.
+The CLI requires Node.js 18.18 or later. Sign in to Codex to continue a saved Claude Code session. You can skip MCP for this workflow.
 
 ```bash
 npm install --global turnweave@1.0.0
 turnweave --version
 ```
 
-## Run from source
+## [Check your setup](docs/site/health-checks.md)
 
-Use Git and Node.js 20+ on macOS or Linux. Sign in to your agents. If you already have a checkout, start with `npm ci` in its root directory. The PATH change lasts for this terminal.
+Open the project directory where you started Claude Code. Run `doctor` to check the installed agents, sign-in status, plugins and session files without changing your settings.
 
 ```bash
-git clone https://github.com/huang-ml/turnweave.git
-cd turnweave
-npm ci --ignore-scripts
-export PATH="$PWD/scripts:$PATH"
 turnweave doctor
 ```
 
-In the same terminal, switch to the directory where you started Claude Code. List sessions by last update, newest first.
+Under `Available routes`, look for `claude->codex`. `CONFIGURED` means the local checks passed for that route. `turnweave doctor --deep` sends a real prompt to each available agent and may use your quota.
+
+If a plugin or skill is missing, you may see `NOT CONFIGURED`. You can still preview a saved transcript with `--no-import --dry-run`.
+
+## Continue a saved session in Codex
+
+List the project's Claude Code sessions, newest update first.
 
 ```bash
 turnweave sessions claude
 ```
-
-## Continue a saved session in Codex
 
 Replace `UUID` with the full session ID. Previewing reads the transcript without linking a session or starting Codex.
 
@@ -63,6 +63,22 @@ turnweave context diff claude codex --path src/main.ts
 ## Switch inside an agent
 
 Run `turnweave doctor --fix` to review the hooks and skills before installing them. Start with `turnweave claude`, type `/turnweave codex` in Claude Code and use `$turnweave claude` in Codex to return. Each lane links one session per agent.
+
+## [Do I need MCP?](docs/site/mcp.md)
+
+Model Context Protocol (MCP) lets AI apps call external tools. The optional `turnweave-mcp` package lets an app check for pending handoffs and list supported agents. Searching saved text requires `--allow-content`.
+
+## Run from source
+
+Use Git and Node.js 20+ on macOS or Linux. Sign in to your agents. If you already have a checkout, start with `npm ci --ignore-scripts` in its root directory. The PATH change lasts for this terminal.
+
+```bash
+git clone https://github.com/huang-ml/turnweave.git
+cd turnweave
+npm ci --ignore-scripts
+export PATH="$PWD/scripts:$PATH"
+turnweave --version
+```
 
 ---
 

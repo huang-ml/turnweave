@@ -8,32 +8,32 @@
 
 ## Kurulum
 
-Node.js 20 veya daha yeni bir sürüm kullanın. İsteğe bağlı MCP sunucusu için CLI ile birlikte `turnweave-mcp@1.0.0` paketini kurun.
+CLI için Node.js 18.18 veya üzeri gerekir. Kayıtlı bir Claude Code oturumunu sürdürmek için Codex’te oturum açın. Bu işlem için MCP gerekmez.
 
 ```bash
 npm install --global turnweave@1.0.0
 turnweave --version
 ```
 
-## Kaynak koddan çalıştırma
+## [Kurulumu kontrol etme](../site/health-checks.md)
 
-macOS veya Linux üzerinde Git ile Node.js 20 veya daha yeni bir sürüm kullanın. Kullanacağınız ajanlarda oturum açın. Depoyu zaten klonladıysanız kök dizinde `npm ci` ile başlayın. `PATH` değişikliği yalnızca bu terminalde geçerlidir.
+Claude Code’u başlattığınız proje dizinini açın. `doctor` ayarlarınızı değiştirmeden kurulu ajanları, oturum açma durumunu, eklentileri ve oturum kayıtlarının okunabilirliğini kontrol eder.
 
 ```bash
-git clone https://github.com/huang-ml/turnweave.git
-cd turnweave
-npm ci --ignore-scripts
-export PATH="$PWD/scripts:$PATH"
 turnweave doctor
 ```
 
-Aynı terminalde Claude Code’u ilk açtığınız proje dizinine geçin. Oturumlar son güncelleme zamanına göre en yeniden en eskiye sıralanır.
+`Available routes` altında `claude->codex` satırına bakın. `CONFIGURED` bu geçişin yerel kontrollerden geçtiğini gösterir. `turnweave doctor --deep` kullanılabilir her ajana gerçek bir soru gönderir ve kotanızdan harcayabilir.
+
+Bir eklenti veya beceri eksikse `NOT CONFIGURED` görebilirsiniz. Bu durumda da `--no-import --dry-run` ile kayıtlı oturumu önizleyebilirsiniz.
+
+## Kayıtlı bir oturumu Codex’te sürdürme
+
+Projedeki Claude Code oturumlarını son güncellenen en üstte olacak şekilde listeleyin.
 
 ```bash
 turnweave sessions claude
 ```
-
-## Kayıtlı bir oturumu Codex’te sürdürme
 
 `UUID` yerine oturum kimliğinin tamamını yazın. Önizleme, oturumları bağlamadan ve Codex’i açmadan konuşma kaydını okur.
 
@@ -63,6 +63,22 @@ turnweave context diff claude codex --path src/main.ts
 ## Ajan içinden geçiş yapma
 
 Kancaları ve becerileri yüklemeden önce gözden geçirmek için `turnweave doctor --fix` komutunu çalıştırın. `turnweave claude` ile başlayın, Claude Code’da `/turnweave codex` yazın ve Codex’ten dönmek için `$turnweave claude` kullanın. Her çalışma hattı (lane) ajan başına bir oturum bağlar.
+
+## [MCP gerekli mi?](../site/mcp.md)
+
+Model Context Protocol (MCP), yapay zekâ uygulamalarının harici araçları çağırmasını sağlayan bir standarttır. İsteğe bağlı `turnweave-mcp` paketiyle uygulamalar bekleyen aktarımları kontrol edebilir ve desteklenen ajanları listeleyebilir. Kayıtlı metinlerde arama yapmak için `--allow-content` seçeneğini etkinleştirin.
+
+## Kaynak koddan çalıştırma
+
+macOS veya Linux üzerinde Git ile Node.js 20 veya daha yeni bir sürüm kullanın. Kullanacağınız ajanlarda oturum açın. Depoyu zaten klonladıysanız kök dizinde `npm ci --ignore-scripts` ile başlayın. `PATH` değişikliği yalnızca bu terminalde geçerlidir.
+
+```bash
+git clone https://github.com/huang-ml/turnweave.git
+cd turnweave
+npm ci --ignore-scripts
+export PATH="$PWD/scripts:$PATH"
+turnweave --version
+```
 
 ---
 
