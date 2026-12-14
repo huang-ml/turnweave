@@ -4,7 +4,7 @@
 
 **Poursuivez dans Codex une tâche commencée avec Claude Code, puis rapportez le résultat dans Claude.** Chaque agent conserve sa session, ses extensions, ses identifiants et ses permissions. Turnweave transmet la conversation et les décisions utiles à l’agent suivant.
 
-[1.1.1](https://github.com/huang-ml/turnweave/releases/tag/v1.1.1) · Claude Code · Codex · Grok · Antigravity · OpenCode
+[1.1.2](https://github.com/huang-ml/turnweave/releases/tag/v1.1.2) · Claude Code · Codex · Grok · Antigravity · OpenCode
 
 ## Installation
 
@@ -23,7 +23,7 @@ Le script installe la commande dans `~/.local/bin` sans `sudo` et télécharge s
 La CLI nécessite Node.js 18.18 ou une version ultérieure.
 
 ```bash
-npm install --global turnweave@1.1.1
+npm install --global turnweave@1.1.2
 turnweave --version
 ```
 

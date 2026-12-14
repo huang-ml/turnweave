@@ -2,16 +2,37 @@ import fs from "node:fs";
 import { checkpointsDir, loadState } from "./state.mjs";
 import { uniqueProjectSession } from "./discover.mjs";
 import { adapterFor, AGENT_IDS } from "./agents/index.mjs";
+import { inspectClaudeConversation } from "./delta.mjs";
 import { TurnweaveError } from "./util.mjs";
 
 export const SESSION_AGENTS = AGENT_IDS.filter(id => adapterFor(id).listProjectSessions);
-export function emptyConversationError(agent) {
+
+/** Only expose a fixed category to the listing, never prompts or parser errors. */
+export function claudeSessionStatus(ref) {
+  try {
+    const { hasText, reason } = inspectClaudeConversation(ref.transcriptPath);
+    return hasText ? "has-text" : reason;
+  } catch (error) {
+    return error.code === "TURNWEAVE_TRANSCRIPT_TOO_LARGE" ? "too-large" : "unreadable";
+  }
+}
+
+export function emptyConversationHint(reason) {
+  switch (reason) {
+    case "clear": return "Found /clear. Choose an earlier session for that task.";
+    case "commands": return "Local commands found. Choose a session with a prompt.";
+    case "protocol": return "Only setup or handoff text. Send a new message first.";
+    case "non-text": return "Non-text records found. Send a text message first.";
+    default: return "Resume the session and send a message, or choose another.";
+  }
+}
+
+export function emptyConversationError(agent, reason) {
   const label = adapterFor(agent).displayName;
   const command = `turnweave session ${agent}`;
   return new TurnweaveError(
     `No conversation text in this ${label} session. ` +
-    (agent === "claude" ? "Commands such as /clear do not carry the earlier conversation. " : "") +
-    `Run ${command} and press p to preview another session, or send a message in ${label} first.`,
+    emptyConversationHint(reason) + ` Run ${command} and press p to preview a session.`,
     { code: "TURNWEAVE_EMPTY_CONVERSATION", nextCommand: command }
   );
 }

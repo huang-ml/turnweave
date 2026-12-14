@@ -4,7 +4,7 @@ import { defaultState, ensureState, loadState, agentSlot, STATE_VERSION, DEFAULT
 import { adapterFor, AGENT_IDS } from "./agents/index.mjs";
 import { withProjectOperation } from "./storage.mjs";
 import { transferClaudeSession } from "./transfer.mjs";
-import { codexImportInfo, hasClaudeConversation, checkSummaryFits } from "./delta.mjs";
+import { codexImportInfo, hasClaudeConversation, inspectClaudeConversation, checkSummaryFits } from "./delta.mjs";
 import { pruneCheckpoints, supersedePending } from "./clean.mjs";
 import { HOOK_DELTA_BYTES, PROMPT_DELTA_BYTES } from "./delivery.mjs";
 import { nowIso, tryExec, OK, WARN, TurnweaveError, processAlive, debugLog } from "./util.mjs";
@@ -48,9 +48,8 @@ function checkClaudeSource(s, sourceId, target, { selected, adopted, summary, de
   if (sourceId !== "claude") return;
   if (!selected && !adopted && (target !== "codex" || agentSlot(s, target).id)) return;
   if (context || [summary, decisions, nextNotes].some(note => note?.trim())) return;
-  if (!hasClaudeConversation(agentSlot(s, sourceId).transcriptPath)) {
-    throw emptyConversationError(sourceId);
-  }
+  const source = inspectClaudeConversation(agentSlot(s, sourceId).transcriptPath);
+  if (!source.hasText) throw emptyConversationError(sourceId, source.reason);
 }
 
 /**

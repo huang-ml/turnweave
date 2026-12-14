@@ -1,21 +1,28 @@
 import { contextOptions, contextFlags } from "./context.mjs";
 import { handoff } from "../handoff.mjs";
-import { listSessions, SESSION_AGENTS } from "../sessions.mjs";
+import { claudeSessionStatus, listSessions, SESSION_AGENTS } from "../sessions.mjs";
 import { AGENT_IDS, adapterFor } from "../agents/index.mjs";
 import { log, BAD, TurnweaveError } from "../util.mjs";
 import { parseArgs } from "./options.mjs";
 
 export function sessionsCommand(projectDir, argv) {
   const parsed = parseArgs({ args: argv, allowPositionals: true, strict: true,
-    options: { json: { type: "boolean" } } });
+    options: { json: { type: "boolean" }, check: { type: "boolean" } } });
   const [agent] = parsed.positionals;
   if (parsed.positionals.length !== 1 || !SESSION_AGENTS.includes(agent)) {
     throw new TurnweaveError("Usage: turnweave sessions <agent> [--json]");
   }
-  const rows = listSessions(projectDir, agent).map(({ id, updatedAt }) => ({ id, updatedAt }));
+  if (parsed.values.check && agent !== "claude") {
+    throw new TurnweaveError("Use turnweave sessions claude --check to check local Claude Code transcripts.");
+  }
+  const rows = listSessions(projectDir, agent).map(ref => {
+    const row = { id: ref.id, updatedAt: ref.updatedAt };
+    if (parsed.values.check) row.status = claudeSessionStatus(ref);
+    return row;
+  });
   if (parsed.values.json) log(JSON.stringify(rows, null, 2));
   else if (!rows.length) log(`No matching ${adapterFor(agent).displayName} sessions in this project.`);
-  else for (const row of rows) log(`${row.updatedAt ?? "unknown date"}  ${row.id}`);
+  else for (const row of rows) log(`${row.updatedAt ?? "unknown date"}  ${row.id}${row.status ? "  " + row.status : ""}`);
 }
 
 export function handoffCommand(projectDir, argv) {

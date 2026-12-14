@@ -383,6 +383,8 @@ test("a /clear-only session can resume in Claude but cannot start an empty hando
   for (const flags of [[], ["--no-import"]]) {
     const output = f.pick("p" + enter + down + enter + "q", "claude", ...flags);
     assert.match(output, /No conversation text/);
+    assert.match(output, /Found \/clear\. Choose an earlier session/);
+    assert.match(output, /Resume only/);
     assert.match(output, /Codex +· Handoff unavailable/);
     assert.doesNotMatch(output, /OLDER_PRIVATE_REQUEST|command-name|Import Claude history/);
     assert.equal(fs.existsSync(statePath(f.cwd)), false);
@@ -393,4 +395,39 @@ test("a /clear-only session can resume in Claude but cannot start an empty hando
   f.pick(enter + back + down + enter + down + enter, "claude", "--no-import");
   assert.match(f.received().join("\n"), /OLDER_PRIVATE_REQUEST/);
   assert.equal(loadState(f.cwd).lanes.main.agents.claude.id, cleared);
+});
+
+test("Claude previews distinguish non-text records from command and handoff text", () => {
+  for (const [content, hint] of [
+    [[{ type: "image", source: { data: "PRIVATE" } }], /Non-text records/],
+    [[{ type: "tool_result", content: "PRIVATE" }], /Non-text records/],
+    ["<command-name>/help</command-name><command-args>PRIVATE</command-args>", /Local commands/],
+    ["[Turnweave Context Update]\nPRIVATE", /setup or handoff text/],
+  ]) {
+    const f = fixture();
+    f.claude(content);
+    const result = f.pick("p" + enter + down + back + "q", "claude");
+    assert.match(result, hint);
+    assert.match(result, /Handoff unavailable/);
+    assert.match(result, /Resume only/);
+    assert.doesNotMatch(result, /PRIVATE/);
+    assert.equal(fs.existsSync(statePath(f.cwd)), false);
+  }
+});
+
+test("a Claude command notice does not hide a separate user text block", posix, () => {
+  const f = fixture();
+  f.claude([
+    { type: "text", text: "<local-command-caveat>PRIVATE</local-command-caveat>" },
+    { type: "text", text: "<command-name>/clear</command-name>" },
+    { type: "text", text: "<command-args>PRIVATE</command-args>" },
+    { type: "tool_result", content: "PRIVATE" },
+    { type: "text", text: "REAL_TASK" },
+  ]);
+  const result = f.pick("p" + enter + down + enter, "claude", "--no-import");
+  assert.match(result, /REAL_TASK/);
+  assert.doesNotMatch(result, /PRIVATE|Resume only|Handoff unavailable/);
+  const prompt = f.received().join("\n");
+  assert.match(prompt, /REAL_TASK/);
+  assert.doesNotMatch(prompt, /PRIVATE|command-args|\/clear/);
 });

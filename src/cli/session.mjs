@@ -2,11 +2,11 @@ import fs from "node:fs";
 import path from "node:path";
 import { adapterFor, AGENT_IDS } from "../agents/index.mjs";
 import { claudeHooks } from "../agents/claude-hooks.mjs";
-import { hasClaudeConversation } from "../delta.mjs";
+import { inspectClaudeConversation } from "../delta.mjs";
 import { handoff } from "../handoff.mjs";
 import { runLoop } from "../launcher.mjs";
 import { planSessionLane } from "../session-lane.mjs";
-import { listSessions, selectedProjectSession, SESSION_AGENTS } from "../sessions.mjs";
+import { emptyConversationHint, listSessions, selectedProjectSession, SESSION_AGENTS } from "../sessions.mjs";
 import { defaultState, loadState } from "../state.mjs";
 import { hasOfficialImport } from "../transfer.mjs";
 import { log, tryExec, TurnweaveError } from "../util.mjs";
@@ -30,10 +30,11 @@ Skip the first step with turnweave session claude.
 
 --no-import keeps Claude → Codex text-only for new transfers.
 Use turnweave sessions <agent> --json for scripts.
+Use turnweave sessions claude --check to find sessions with text.
 Available sources: ${SESSION_AGENTS.join(", ")}.`;
 
 const nameOf = agent => adapterFor(agent).displayName;
-const noText = "No conversation text. Try another session or send a message here first.";
+const noText = reason => `No conversation text. ${emptyConversationHint(reason)}`;
 const dateFormat = new Intl.DateTimeFormat(undefined, { dateStyle: "medium", timeStyle: "short" });
 
 // Browsing the destination list shouldn't start five CLIs or probe accounts.
@@ -53,28 +54,44 @@ function sessionItem(ref, lane) {
   const date = ref.updatedAt ? new Date(ref.updatedAt) : null;
   const time = date ? dateFormat.format(date) : "Unknown date";
   const short = ref.id.length > 20 ? `${ref.id.slice(0, 8)}…${ref.id.slice(-6)}` : ref.id;
+  const label = `${time}   ${short}${lane ? "   · " + lane : ""}`;
   return {
     search: [ref.id, ref.updatedAt?.slice(0, 10), time, lane].filter(Boolean).join(" ").toLowerCase(),
-    label: `${time}   ${short}${lane ? "   · " + lane : ""}`,
+    get label() { return this.sourceProblem ? label + "   · Resume only" : label; },
     detail: ref.id,
     hint: "Press p to show the first user message locally.",
   };
 }
 
-function preview(source, ref, item) {
-  item.sourceProblem = null;
+// Keep the preview and the destination screen in agreement. Never include an
+// export error in the terminal, since it may contain private conversation text.
+function inspectSelection(source, ref, preview) {
   try {
+    if (source === "claude") {
+      const { hasText, firstUser, reason } = inspectClaudeConversation(ref.transcriptPath, { preview });
+      return hasText ? { firstUser } : { problem: noText(reason) };
+    }
     const adapter = adapterFor(source);
     const snapshot = adapter.snapshotSource ? adapter.snapshotSource(ref) : ref;
-    const { messages, patchedFiles } = adapter.activitySince(snapshot, null);
+    const { messages, patchedFiles, sourceComplete } = adapter.activitySince(snapshot, null);
     if (!messages.length && !patchedFiles.length) {
-      item.sourceProblem = noText;
-      return noText;
+      return { problem: sourceComplete === false
+        ? "Incomplete transcript. Wait for the agent to finish and press r to reload."
+        : noText() };
     }
-    const first = messages.find(m => m.role === "user" && m.text.trim());
-    if (first) return first.text.slice(0, 512).replace(/\s+/gu, " ").trim();
-  } catch { /* Vendor errors can contain private text. */ }
-  return "No preview available.";
+    return { firstUser: messages.find(m => m.role === "user" && m.text.trim())?.text, filesOnly: !messages.length };
+  } catch (error) {
+    if (error.code === "TURNWEAVE_TRANSCRIPT_TOO_LARGE") return { problem: "Transcript exceeds the read limit. Resume in the original agent." };
+    return { problem: "Cannot read this transcript. Check the original agent and press r to reload." };
+  }
+}
+
+function preview(source, ref, item) {
+  const { firstUser, problem, filesOnly } = inspectSelection(source, ref, true);
+  item.sourceProblem = problem;
+  if (problem) return problem;
+  if (firstUser) return firstUser.trim().slice(0, 512).replace(/\s+/gu, " ");
+  return filesOnly ? "File changes available. No user prompt to preview." : "Assistant text available. No user prompt to preview.";
 }
 
 function destination(source, target, lane, canImport, useText = false) {
@@ -127,7 +144,7 @@ function destination(source, target, lane, canImport, useText = false) {
   };
 }
 
-async function pickTarget(projectDir, pick, source, ref, state, noImport, previewProblem) {
+async function pickTarget(projectDir, pick, source, ref, state, noImport, item) {
   let lane;
   try { lane = planSessionLane(state, source, ref); }
   catch (error) {
@@ -139,17 +156,10 @@ async function pickTarget(projectDir, pick, source, ref, state, noImport, previe
   // Local files can be checked without launching a CLI. Grok unified and
   // OpenCode export only on an explicit preview or a confirmed handoff.
   if (!lane.pendingTarget) {
-    options.sourceProblem = previewProblem;
-    try {
-      if (source === "claude") {
-        options.sourceProblem = hasClaudeConversation(ref.transcriptPath) ? null : noText;
-      } else if (ref.transcriptPath && ["codex", "antigravity", "grok"].includes(source)) {
-        const activity = adapterFor(source).activitySince(ref, null);
-        options.sourceProblem = activity.messages.length || activity.patchedFiles.length ? null : noText;
-      }
-    } catch {
-      options.sourceProblem = "Cannot read this transcript. Check the file or choose another session.";
+    if (ref.transcriptPath && ["claude", "codex", "antigravity", "grok"].includes(source)) {
+      item.sourceProblem = inspectSelection(source, ref, false).problem;
     }
+    options.sourceProblem = item.sourceProblem;
   }
   if (source !== "claude" || lane.pendingTarget === "claude") options.claudeHooks = claudeHooks(projectDir);
   const canImport = source === "claude" && !lane.pendingTarget && !noImport && hasOfficialImport();
@@ -194,7 +204,7 @@ async function chooseSession(projectDir, pick, { initial, noImport }) {
       });
       if (index === REFRESH) break;
       if (index === null) { source = null; break; }
-      const result = await pickTarget(projectDir, pick, source, refs[index], state, noImport, items[index].sourceProblem);
+      const result = await pickTarget(projectDir, pick, source, refs[index], state, noImport, items[index]);
       if (result) return result;
     }
   }

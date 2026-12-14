@@ -4,7 +4,9 @@ Ngày 14 tháng 12 năm 2026 · Linux x64 · Kiểm thử trước khi phát hà
 
 ## Cách tiếp tục phiên Claude bằng Codex
 
-Mở đúng thư mục đã dùng với Claude Code rồi chạy `turnweave session claude` với Turnweave 1.1.1. Nhấn `/` để lọc theo ID, ngày hoặc lane. Dùng ↑/↓ để chọn và `p` để xem tin nhắn đầu tiên trên máy. Nhấn Enter, chọn Codex rồi nhấn Enter lần nữa để mở. Nếu lịch sử chưa cập nhật, nhấn `r` ở danh sách phiên.
+Mở đúng thư mục đã dùng với Claude Code rồi chạy `turnweave session claude` với Turnweave 1.1.2. Nhấn `/` để lọc theo ID, ngày hoặc lane. Dùng ↑/↓ để chọn và `p` để xem tin nhắn đầu tiên trên máy. Nhấn Enter, chọn Codex rồi nhấn Enter lần nữa để mở. Nếu lịch sử chưa cập nhật, nhấn `r` ở danh sách phiên.
+
+Chạy `turnweave sessions claude --check` để tìm các phiên có trạng thái `has-text` mà không in nội dung trò chuyện. Chọn một phiên và nhấn `p` để xác nhận đúng yêu cầu.
 
 Từ 1.1.1, nếu phiên chỉ có lệnh như `/clear`, bạn vẫn có thể mở lại bằng Claude. Để chuyển sang Codex, hãy nhấn `p` và chọn phiên có nội dung trao đổi. Khi dùng tính năng nhập chính thức, số tin nhắn nhập vào Codex và phần ngữ cảnh bổ sung được tính riêng. Phần bổ sung trống có thể là bình thường nếu lịch sử đã được nhập.
 

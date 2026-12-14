@@ -32,7 +32,7 @@ Rerun the installer with the same prefix to update. It keeps an existing MCP com
 Choose this option if you manage CLI tools through npm. The standalone CLI requires Node.js 18.18 or later. Use Node.js 20 or later for a source checkout or the optional MCP server.
 
 ```bash
-npm install --global turnweave@1.1.1
+npm install --global turnweave@1.1.2
 turnweave --version
 ```
 
@@ -84,13 +84,13 @@ The following examples include the optional MCP server. For a CLI-only installat
 For [GitHub Releases](https://github.com/huang-ml/turnweave/releases), download the unscoped tarballs you need and `SHA256SUMS`. Compare the files' SHA-256 hashes with the corresponding entries and install from their directory.
 
 ```bash
-npm install --global ./turnweave-1.1.1.tgz ./turnweave-mcp-1.1.1.tgz
+npm install --global ./turnweave-1.1.2.tgz ./turnweave-mcp-1.1.2.tgz
 ```
 
 For GitHub Packages, follow [GitHub's npm registry setup](https://docs.github.com/en/packages/working-with-a-github-packages-registry/working-with-the-npm-registry) for the `@huang-ml` scope. Use scoped names for both packages.
 
 ```bash
-npm install --global @huang-ml/turnweave@1.1.1 @huang-ml/turnweave-mcp@1.1.1
+npm install --global @huang-ml/turnweave@1.1.2 @huang-ml/turnweave-mcp@1.1.2
 ```
 
 ### Set up a checkout

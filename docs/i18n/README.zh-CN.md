@@ -4,7 +4,7 @@
 
 **在 Codex 中接着做 Claude Code 的任务，再把结果带回 Claude。** 每个智能体都有独立的会话、插件、凭据和权限。Turnweave 会传递下一个智能体需要的对话内容和决策。
 
-[1.1.1](https://github.com/huang-ml/turnweave/releases/tag/v1.1.1) · Claude Code · Codex · Grok · Antigravity · OpenCode
+[1.1.2](https://github.com/huang-ml/turnweave/releases/tag/v1.1.2) · Claude Code · Codex · Grok · Antigravity · OpenCode
 
 ## 安装
 
@@ -23,7 +23,7 @@ curl -fsSL https://raw.githubusercontent.com/huang-ml/turnweave/main/install.sh 
 CLI 需要 Node.js 18.18 或更高版本。
 
 ```bash
-npm install --global turnweave@1.1.1
+npm install --global turnweave@1.1.2
 turnweave --version
 ```
 

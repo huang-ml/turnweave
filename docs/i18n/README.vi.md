@@ -4,7 +4,7 @@
 
 **Làm tiếp công việc từ Claude Code trong Codex rồi chuyển kết quả về Claude.** Mỗi agent dùng phiên làm việc, plugin, thông tin đăng nhập và quyền truy cập riêng. Turnweave chuyển nội dung trao đổi và những quyết định mà agent tiếp theo cần biết.
 
-[1.1.1](https://github.com/huang-ml/turnweave/releases/tag/v1.1.1) · Claude Code · Codex · Grok · Antigravity · OpenCode
+[1.1.2](https://github.com/huang-ml/turnweave/releases/tag/v1.1.2) · Claude Code · Codex · Grok · Antigravity · OpenCode
 
 ## Cài đặt
 
@@ -23,7 +23,7 @@ Lệnh này cài Turnweave vào `~/.local/bin` mà không cần `sudo`. Trình c
 Turnweave CLI cần Node.js 18.18 trở lên.
 
 ```bash
-npm install --global turnweave@1.1.1
+npm install --global turnweave@1.1.2
 turnweave --version
 ```
 
@@ -50,6 +50,8 @@ turnweave session
 Chạy `turnweave session claude` để xem ngay danh sách phiên Claude Code. Nhấn `/` để lọc theo ID, ngày hoặc lane và `r` để tải lại. Lần đầu chuyển sang Codex, nhấn `t` để đổi giữa nhập lịch sử và chỉ gửi văn bản nếu có cả hai lựa chọn.
 
 Dùng ↑/↓ và Enter để chọn agent ban đầu, chọn phiên rồi chọn agent muốn dùng tiếp. Nhấn `p` để xem tin nhắn đầu tiên của bạn, Esc để quay lại hoặc `q` để thoát. Lần nhấn Enter cuối sẽ mở agent.
+
+Nếu thấy `No conversation text` sau khi dùng `/clear`, hãy chọn phiên cũ hơn và nhấn `p` để tìm lại yêu cầu. Phiên chỉ có lệnh vẫn mở được bằng Claude. Sau khi gửi tin nhắn mới trong Claude, nhấn `r` để tải lại. [Hướng dẫn kiểm tra](../site/troubleshooting.md#the-picker-reports-no-conversation-text) giải thích từng trạng thái của lệnh `turnweave sessions claude --check` từ bản 1.1.2.
 
 ## Mở lại công việc trong Codex
 

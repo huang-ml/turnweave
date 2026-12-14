@@ -17,7 +17,7 @@ import path from "node:path";
 import { HOOK_KICKOFF } from "./kickoff.mjs";
 import { claudeHooks } from "./claude-hooks.mjs";
 import { latestClaudeTranscript, claudeTranscriptsSince, projectSessions } from "../discover.mjs";
-import { claudeMessagesSince, transcriptMark, markedTranscript } from "../delta.mjs";
+import { claudeMessagesSince, isClaudeMessageRow, transcriptMark, markedTranscript } from "../delta.mjs";
 import { probeJsonl, probeWithActivity } from "../probe.mjs";
 import { tryExec, fileExists, readJson, readTranscriptLines, transcriptRetentionBudget, HOME, CLAUDE_DIR } from "../util.mjs";
 
@@ -87,12 +87,8 @@ export function activitySince(ref, sinceIso) {
   return { messages, patchedFiles: [], turnsCompleted: 0, sourceRewritten: readStatus.sourceRewritten, sourceComplete: readStatus.malformed === 0 };
 }
 
-/**
- * Claude rows are typed and timestamped; a transcript with no `user`/`assistant`
- * row carrying a timestamp is one we can no longer read, whatever else is in it.
- */
 export function parseProbe(ref) {
-  const shape = probeJsonl(ref?.transcriptPath, (r) => (r.type === "user" || r.type === "assistant") && !!r.timestamp);
+  const shape = probeJsonl(ref?.transcriptPath, isClaudeMessageRow);
   return probeWithActivity({ activitySince }, ref, shape);
 }
 

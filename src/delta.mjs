@@ -59,7 +59,7 @@ export function codexImportInfo(file) {
       if (message.role === "assistant" && message.text === IMPORT_END) {
         return { mark: { rows, prefixHash: hash.digest("hex") }, messages };
       }
-      if (!message.duplicate && isImportedConversation(message)) messages++;
+      if (!message.duplicate && importedConversationText(message)) messages++;
     }
   }
   return null;
@@ -101,35 +101,84 @@ export function markedTranscript(file, mark, readStatus = null) {
 
 const IMPORT_END = "<EXTERNAL SESSION IMPORTED>";
 
-function isImportedConversation({ role, text }) {
+function importedConversationText({ role, text }) {
   // Codex renders the transfer marker and imported tools as agent messages.
-  if (role === "assistant" && (text === IMPORT_END || /^\[external_agent_tool_(?:call|result)(?::|\])/.test(text))) return false;
-  return isClaudeText(role, text);
+  if (role === "user") return claudeUserText([text]);
+  return text === IMPORT_END || /^\[external_agent_tool_(?:call|result)(?::|\])/.test(text) ? null : text;
 }
 
-function isClaudeText(role, text) {
-  const value = typeof text === "string" ? text.trim() : "";
-  return !!value && (role === "assistant" || (value !== "/clear" && !isTurnweaveProtocolNoise(value)));
-}
+// The official import joins Claude text blocks with blank lines. Strip only
+// the complete, argument-free /clear wrapper when a prompt follows it.
+const clearPrefix = /^<command-name>\/clear<\/command-name>\s*<command-message>clear<\/command-message>\s*<command-args><\/command-args>\r?\n\r?\n/;
 
-function claudeConversationText(row) {
-  if (!row?.timestamp || row.isSidechain || !["user", "assistant"].includes(row.type)) return null;
-  const text = extractClaudeText(row.message?.content);
-  return isClaudeText(row.type, text) ? text : null;
-}
-
-/** Inspect only the chosen session. Slash commands can have valid user rows. */
-export function hasClaudeConversation(file) {
-  const status = { malformed: 0 };
-  for (const row of readJsonl(file, true, status)) {
-    if (claudeConversationText(row)) return true;
+function claudeUserText(parts, status) {
+  const visible = [];
+  for (const part of parts) {
+    let body = part.replace(/^\s*<local-command-caveat>[\s\S]*?<\/local-command-caveat>\s*/, "");
+    if (status && body !== part) status.commands = true;
+    if (body.trim() === "/clear" || body.trimStart().startsWith("<command-name>/clear</command-name>")) {
+      if (status) status.clear = true;
+      body = body.trimStart().replace(clearPrefix, "");
+    }
+    const value = body.trim();
+    if (!value || value === "/clear") continue;
+    if (/^<(?:command-(?:name|message|args)|local-command[^>]*)>/.test(value)) {
+      if (status) status.commands = true;
+      continue;
+    }
+    visible.push(body);
   }
-  if (status.malformed) {
+  const text = visible.join("\n");
+  if (!text) return null;
+  if (!isTurnweaveProtocolNoise(text.trim())) return text;
+  if (status) status.protocol = true;
+  return null;
+}
+
+export function isClaudeMessageRow(row) {
+  const content = row?.message?.content;
+  return (row?.type === "user" || row?.type === "assistant") &&
+    (typeof content === "string" || Array.isArray(content));
+}
+
+function claudeConversationText(row, status) {
+  if (!row || row.isSidechain) return null;
+  if (!isClaudeMessageRow(row)) {
+    if (status && (row.type === "user" || row.type === "assistant")) status.unsupported = true;
+    return null;
+  }
+  const content = row.message.content;
+  const parts = typeof content === "string" ? [content] :
+    content.filter(b => b?.type === "text" && typeof b.text === "string").map(b => b.text);
+  if (status && !parts.length && Array.isArray(content) && content.length) status.nonText = true;
+  if (row.type === "user") return claudeUserText(parts, status);
+  const text = parts.join("\n");
+  return text.trim() ? text : null;
+}
+
+/** Inspect only the chosen session. Stop at the first useful row when possible. */
+export function inspectClaudeConversation(file, { preview = false } = {}) {
+  const status = { malformed: 0 };
+  let hasText = false;
+  for (const row of readJsonl(file, true, status)) {
+    const text = claudeConversationText(row, status);
+    if (!text) continue;
+    hasText = true;
+    if (!preview || row.type === "user") return { hasText, firstUser: preview ? text : null };
+  }
+  if (hasText) return { hasText, firstUser: null };
+  if (status.malformed || status.unsupported) {
     throw new TurnweaveError("Cannot read the requested Claude conversation. Check the transcript before retrying.", {
       code: "TURNWEAVE_TRANSCRIPT_UNREADABLE",
     });
   }
-  return false;
+  const reason = status.clear ? "clear" : status.commands ? "commands" :
+    status.protocol ? "protocol" : status.nonText ? "non-text" : "empty";
+  return { hasText, reason };
+}
+
+export function hasClaudeConversation(file) {
+  return inspectClaudeConversation(file).hasText;
 }
 
 /** Claude transcript records (user/assistant text) after the saved mark. */
@@ -138,9 +187,10 @@ export function claudeMessagesSince(transcriptPath, sinceIso, readStatus = null)
   const retain = transcriptRetentionBudget();
   const { rows, selected } = markedTranscript(transcriptPath, sinceIso, readStatus);
   for (const [index, r] of rows.entries()) {
-    if (!r?.timestamp || !selected(r, index)) continue;
+    // The cursor attests ordered records independently of optional timestamps.
+    if (!r || !selected(r, index)) continue;
     const text = claudeConversationText(r);
-    if (text) { retain(text); out.push({ role: r.type, text, at: r.timestamp }); }
+    if (text) { retain(text); out.push({ role: r.type, text, at: typeof r.timestamp === "string" ? r.timestamp : null }); }
   }
   return out;
 }
@@ -202,8 +252,9 @@ export function codexActivitySince(rolloutPath, sinceIso) {
       if (!message) continue;
       previous = message; // The second representation can arrive after a saved mark.
       if (!fresh || message.duplicate) continue;
-      const { role, text } = message;
-      if (importing ? !isImportedConversation(message) : role === "user" && isTurnweaveProtocolNoise(text.trim())) continue;
+      const { role } = message;
+      const text = importing ? importedConversationText(message) : message.text;
+      if (!text || (!importing && role === "user" && isTurnweaveProtocolNoise(text.trim()))) continue;
       retain(text);
       messages.push({ role, text, at: r.timestamp });
     }
@@ -703,17 +754,6 @@ function* readJsonl(p, required = false, readStatus = null) {
     });
     return;
   }
-}
-
-function extractClaudeText(content) {
-  if (typeof content === "string") return content;
-  if (Array.isArray(content)) {
-    return content
-      .filter((b) => b && b.type === "text" && b.text)
-      .map((b) => b.text)
-      .join("\n");
-  }
-  return null;
 }
 
 function extractPatchFiles(payload) {

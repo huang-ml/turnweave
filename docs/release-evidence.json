@@ -1,81 +1,41 @@
 {
-  "version": "1.1.1",
-  "baseTag": "v1.1.0",
-  "baseCommit": "6c247d27d90726ecd6cc5443d1b97017d432fdfb",
+  "version": "1.1.2",
+  "baseTag": "v1.1.1",
+  "baseCommit": "1da2a1c19b0b3cbd9d2716d8b0dc28edc6c84834",
   "entries": [
     {
-      "sha256": "19a893acd8a26314abc30455930175ea5353e2c095de5daca14f329f14922fbb",
+      "sha256": "96f33d003b401dd47c4e5d796cebc8b9fc384f8b7b23240f5799c97259eae03c",
       "files": [
-        "src/cli/session.mjs",
-        "src/sessions.mjs",
-        "test/session-picker.test.mjs",
-        "docs/site/troubleshooting.md"
+        "src/delta.mjs",
+        "src/agents/claude.mjs",
+        "test/session-selection.test.mjs",
+        "test/session-picker.test.mjs"
       ],
-      "rationale": "The picker checks conversation content before switching and keeps native resume available for command-only Claude sessions."
+      "rationale": "The Claude reader and health probe accept typed conversation records with no timestamp. Tests cover ordered replay and a prompt alongside local command notices."
     },
     {
-      "sha256": "8c3ccc81d5c1f66b0fd8e355ab7dacad61e4ad590ec4508d6ae03807f872cc15",
+      "sha256": "f3fbf11a13b0c345de48d47052b41627ee46bac975ff5e2acff8b9c13983e985",
       "files": [
-        "src/handoff.mjs",
-        "src/handoff/plan.mjs",
-        "src/delivery.mjs",
+        "src/transfer.mjs",
         "src/delta.mjs",
         "test/integration/claude-codex.mjs",
         "test/session-selection.test.mjs"
       ],
-      "rationale": "The import path counts conversation text separately from the supplement and reports when the official import did not bring over the conversation."
+      "rationale": "The importer child drops the inherited IDE origin override. The import counter and Codex reader recover prompts following a complete command notice and exclude command output."
     },
     {
-      "sha256": "ea06f54813a6968a1c32438b8a8f440cebd95419d1051e9ab5479b71aa19188e",
+      "sha256": "adb42d36d2c33edc7a5b7a046417a084cc77b19a824019d9a44c09c8ca3d84e4",
       "files": [
-        "src/delta.mjs",
-        "test/delta.test.mjs"
-      ],
-      "rationale": "Codex completed items contribute user and assistant text, with tests covering histories that also mirror messages in older events."
-    },
-    {
-      "sha256": "eb4bf56f991ac9e5860c37f3b79e1360c18a2eb5dafc78fd69a1cd96126f1754",
-      "files": [
-        "src/sessions.mjs",
+        "src/cli/session.mjs",
+        "src/cli/handoff.mjs",
         "src/handoff.mjs",
-        "src/delta.mjs",
-        "src/agents/grok-unified.mjs",
-        "src/agents/opencode.mjs",
-        "test/session-routes.test.mjs",
-        "test/grok-unified.test.mjs",
-        "test/opencode.test.mjs"
+        "src/sessions.mjs",
+        "src/cli/help.mjs",
+        "test/session-picker.test.mjs",
+        "test/session-selection.test.mjs",
+        "docs/site/troubleshooting.md"
       ],
-      "rationale": "Selection and handoff checks use visible conversation text and filter earlier handoff prompts. Route tests cover empty sources for all five agents."
-    },
-    {
-      "sha256": "c1130c3964fd6e442b871095f4038f69c9cff0e2b8910e3c822709ef2b88f06f",
-      "files": [
-        "src/delta.mjs",
-        "src/agents/antigravity.mjs",
-        "src/agents/grok.mjs",
-        "src/agents/opencode.mjs",
-        "test/antigravity.test.mjs",
-        "test/delta.test.mjs",
-        "test/opencode.test.mjs"
-      ],
-      "rationale": "Checks for pending user turns prevent earlier answers from signaling idle. Antigravity rejects conflicting project associations."
-    },
-    {
-      "sha256": "ec22738743cb1e23363a20ed71cffb95172ad123e50401b48a451ce9640fe095",
-      "files": [
-        "src/agents/claude.mjs",
-        "src/agents/grok.mjs",
-        "test/agentargs.test.mjs"
-      ],
-      "rationale": "Argument validation covers additional Claude remote session options and Grok single-turn and worktree options."
-    },
-    {
-      "sha256": "5e1039aeaf87a037d5c6cfd9a5583113bd4e3116d76ccde41cc9272405ae0fd5",
-      "files": [
-        "install.sh",
-        "test/installer.test.mjs"
-      ],
-      "rationale": "The installer retries an unavailable npm archive through GitHub and checks the downloaded bytes against the same pinned digest."
+      "rationale": "The picker explains empty selections. The optional local check reports a fixed category per session. Tests verify that prompts, paths and errors stay out of the listing."
     }
   ]
 }

@@ -20,6 +20,21 @@ If Node.js is still missing, install a supported runtime or use the directory fo
 
 Codex lists its own conversations. Run `turnweave session claude` from the directory where the Claude conversation started, choose the session and select Codex. The first transfer can import the history or send extracted text. A session with no user or assistant text cannot supply a conversation yet. Try a message in Claude and press `r` to reload. See [Handoffs](./handoffs.md) for the manual workflow.
 
+## The picker reports `No conversation text`
+
+Claude Code can save a session ID for a local command, including `/clear`. The session still opens in Claude. To find the previous task, run `turnweave session claude`, use ↑/↓ to select an earlier session and press `p` to check its first user prompt. After sending a new message in Claude, press `r` to reload the list. Switching to `--no-import` cannot supply missing messages.
+
+To check the whole list at once, use `turnweave sessions claude --check`. This option is available in 1.1.2 and later. To try it from a source checkout, stay in your Claude project and run `node /path/to/turnweave/bin/turnweave.mjs sessions claude --check`.
+
+The check reads local Claude transcripts for the current project. It prints IDs, update times and a status. Add `--json` for the same fields in JSON. No prompts are printed, no agent is launched and session links stay unchanged.
+
+| Status | What to do |
+| --- | --- |
+| `has-text` | Preview the session with `p`. The check stops at the first transferable message. |
+| `clear`, `commands` | Choose an earlier conversation or send a new request in Claude. |
+| `protocol`, `non-text`, `empty` | Only setup, handoff, non-text or empty records were found. Send a text message in Claude. |
+| `unreadable`, `too-large` | Reopen the session in Claude and check that the transcript has finished writing. Keep the original file. |
+
 ## Codex shows only `/clear` and waits for a task
 
 `<EXTERNAL SESSION IMPORTED>` marks the end of the native import. Check what appears above it. The Turnweave update below it contains only supplementary context, so zero additional messages can be normal. The supplementary checkpoint also omits the imported history.

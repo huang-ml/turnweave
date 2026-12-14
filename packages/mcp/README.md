@@ -15,7 +15,7 @@ curl -fsSL https://raw.githubusercontent.com/huang-ml/turnweave/main/install.sh 
 For npm, use Node.js 20 or later and install matching versions together.
 
 ```bash
-npm install --global turnweave@1.1.1 turnweave-mcp@1.1.1
+npm install --global turnweave@1.1.2 turnweave-mcp@1.1.2
 ```
 
 The GitHub Packages pair uses `@huang-ml/turnweave` and `@huang-ml/turnweave-mcp`.

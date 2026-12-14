@@ -115,6 +115,21 @@ try {
   assert.match(delta, /2 imported Claude messages/);
   assert.doesNotMatch(delta, /TURNWEAVE_REQUEST|TURNWEAVE_REPLY|TURNWEAVE_PAST_INSTRUCTIONS/);
   assert.ok(state.knownBy.claude.codex.rows > 0);
+
+  // A Codex IDE terminal can set an origin override. The child importer still
+  // needs to record Claude's origin, including a prompt after a command block.
+  const { codexImportInfo, codexActivitySince } = await import("../../src/delta.mjs");
+  const mixedId = randomUUID();
+  const mixedFile = path.join(dir, mixedId + ".jsonl");
+  const content = [clear.message.content, "TASK_AFTER_COMMAND"].map(text => ({ type: "text", text }));
+  fs.writeFileSync(mixedFile, JSON.stringify({ ...metadata, sessionId: mixedId, uuid: randomUUID(),
+    parentUuid: null, type: "user", message: { role: "user", content } }) + "\n");
+  process.env.CODEX_INTERNAL_ORIGINATOR_OVERRIDE = "codex_vscode";
+  const { threadId } = transferClaudeSession(mixedFile);
+  assert.equal(process.env.CODEX_INTERNAL_ORIGINATOR_OVERRIDE, "codex_vscode");
+  const imported = projectSessions(cwd, "codex", threadId)[0].transcriptPath;
+  assert.equal(codexImportInfo(imported)?.messages, 1);
+  assert.deepEqual(codexActivitySince(imported, null).messages.map(m => m.text), ["TASK_AFTER_COMMAND"]);
   console.log("Verified Claude plugin installation, Codex import, thread selection and duplicate suppression.");
 } finally {
   process.chdir(originalDir);

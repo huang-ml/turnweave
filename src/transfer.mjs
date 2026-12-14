@@ -46,7 +46,12 @@ export function transferClaudeSession(transcriptPath) {
   }
   let stdout;
   try {
+    // An IDE origin override masks the Claude import boundary in the new
+    // rollout and makes Codex count its transfer marker as conversation.
+    const env = { ...process.env };
+    delete env.CODEX_INTERNAL_ORIGINATOR_OVERRIDE;
     stdout = execFileSync(process.execPath, [companion, "transfer", "--json", "--source", transcriptPath], {
+      env,
       encoding: "utf8",
       timeout: 120000,
       killSignal: "SIGKILL",

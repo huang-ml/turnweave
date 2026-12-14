@@ -342,6 +342,57 @@ test("a preview charges exactly the same bytes as a text handoff with adoption, 
 
 const clear = "<command-name>/clear</command-name>\n<command-message>clear</command-message>\n<command-args></command-args>";
 
+test("sessions claude --check explains each local transcript without printing messages or changing state", () => {
+  const cwd = project(), expected = {};
+  for (const [status, content] of [
+    ["clear", clear],
+    ["commands", "<local-command-stdout>PRIVATE</local-command-stdout>"],
+    ["protocol", "[Turnweave Context Update]\nPRIVATE"],
+    ["non-text", [{ type: "image", source: { data: "PRIVATE" } }]],
+    ["empty", "  "],
+    ["unreadable", { unknown: "PRIVATE" }],
+    ["has-text", "<local-command-caveat>PRIVATE</local-command-caveat>\nPRIVATE_REQUEST"],
+  ]) {
+    const { file, id } = claude(cwd, "");
+    fs.writeFileSync(file, jsonl([{ cwd, sessionId: id, type: "user", message: { content } }]));
+    expected[id] = status;
+  }
+  const torn = claude(cwd, "");
+  fs.writeFileSync(torn.file, jsonl([{ cwd, sessionId: torn.id, type: "user", message: { content: clear } }]) + "{PRIVATE");
+  expected[torn.id] = "unreadable";
+  const runtime = path.join(cwd, "runtime");
+  const check = (...flags) => run(cwd, ["sessions", "claude", "--check", ...flags], { TURNWEAVE_HOME: runtime });
+  const plain = check(), checked = check("--json");
+  assert.equal(checked.status, 0, checked.stderr);
+  assert.equal(plain.status, 0, plain.stderr);
+  const rows = JSON.parse(checked.stdout);
+  assert.deepEqual(Object.fromEntries(rows.map(r => [r.id, r.status])), expected);
+  for (const r of rows) {
+    assert.deepEqual(Object.keys(r), ["id", "updatedAt", "status"]);
+    assert.ok(plain.stdout.includes(r.id + "  " + r.status));
+  }
+  assert.doesNotMatch(checked.stdout + checked.stderr + plain.stdout + plain.stderr, /PRIVATE|command-name|\.jsonl/);
+  assert.deepEqual(fs.readdirSync(cwd), []);
+  assert.equal(run(cwd, ["sessions", "codex", "--check"]).status, 1);
+});
+
+test("Claude text without timestamps survives preview, handoff and ordered cursor checks", async () => {
+  const cwd = project(), a = claude(cwd, "");
+  const row = text => JSON.stringify({ type: "user", cwd, sessionId: a.id, message: { content: text } }) + "\n";
+  fs.writeFileSync(a.file, row("UNTIMED_REQUEST"));
+  const opts = { from: "claude", session: a.id, noImport: true, checkTarget() {} };
+  const dry = run(cwd, [...toCodex(a.id), "--no-import", "--dry-run"]);
+  assert.equal(dry.status, 0, dry.stderr);
+  assert.match(dry.stdout, /1 conversation message/);
+  assert.doesNotMatch(dry.stdout, /UNTIMED_REQUEST/);
+  handoff(cwd, "codex", opts);
+  assert.match(pending(cwd), /UNTIMED_REQUEST/);
+  const { claudeMessagesSince, transcriptMark } = await import("../src/delta.mjs");
+  const mark = transcriptMark(a.file);
+  fs.appendFileSync(a.file, row("LATER_REQUEST"));
+  assert.deepEqual(claudeMessagesSince(a.file, mark), [{ role: "user", text: "LATER_REQUEST", at: null }]);
+});
+
 test("command-only Claude history is rejected before preview, import or text delivery", () => {
   const cwd = project(), a = claude(cwd, clear);
   const row = (text, extra = {}) => ({ cwd, sessionId: a.id, type: "user", message: { content: text }, ...extra });
@@ -386,6 +437,21 @@ test("a command-only native import cannot mark readable Claude history as delive
   assert.equal(state.knownBy.codex, undefined);
   handoff(cwd, "codex", { ...opts, noImport: true });
   assert.match(pending(cwd), /REAL_REQUEST/);
+});
+
+test("a flattened Claude import retains the actual prompt and excludes command output", async () => {
+  const { codexImportInfo, codexActivitySince } = await import("../src/delta.mjs");
+  const { file } = codex(project(), [
+    event("task_started", { turn_id: "external-import-turn-1" }),
+    event("user_message", { message: clear + "\n\nREQUEST_AFTER_CLEAR" }),
+    event("user_message", { message: "<local-command-caveat>PRIVATE</local-command-caveat>\n\nSECOND_REQUEST" }),
+    event("user_message", { message: "<local-command-stdout>PRIVATE\n\nPRIVATE</local-command-stdout>" }),
+    event("user_message", { message: "<command-name>/help</command-name>\n<command-args>PRIVATE</command-args>" }),
+    event("user_message", { message: clear + "\n\n[Turnweave Context Update]\nPRIVATE" }),
+    event("agent_message", { message: "<EXTERNAL SESSION IMPORTED>" }),
+  ]);
+  assert.equal(codexImportInfo(file).messages, 2);
+  assert.deepEqual(codexActivitySince(file, null).messages.map(m => m.text), ["REQUEST_AFTER_CLEAR", "SECOND_REQUEST"]);
 });
 
 test("a native import distinguishes imported history from a zero-message supplement", () => {

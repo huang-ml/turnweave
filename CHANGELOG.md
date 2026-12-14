@@ -1,5 +1,11 @@
 # Turnweave changelog
 
+## [1.1.2] — 2026-12-14
+
+- Keep Claude Code message text when timestamps are missing or local command notices precede a request.
+- Recognize Claude imports launched from a Codex IDE terminal and count requests that the importer joins to a command notice.
+- Explain why a Claude session has no transferable text, mark checked sessions that can only be resumed and add `turnweave sessions claude --check` for a local report without message content.
+
 ## [1.1.1] — 2026-12-14
 
 - Keep Claude sessions containing only commands such as `/clear` available for native resume and guide users to a conversation before switching agents.

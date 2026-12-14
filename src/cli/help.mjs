@@ -81,6 +81,7 @@ ${cont}Use --json for machine-readable context reports
 ${cmd("session [agent] [--no-import]")}Pick a saved session and where to continue
 ${cont}Use / to filter, p to preview and r to refresh
 ${cmd("sessions <agent> [--json]")}List project session IDs and modification times
+${cont}Use sessions claude --check to identify sessions with text
 ${cmd("handoff <agent> [flags]")}Prepare a handoff; --dry-run previews without changing state
 ${cont}--from <agent> --session <id> selects an exact project session
 ${cont}--no-import seeds Codex from Claude text without the import plugin
