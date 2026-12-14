@@ -44,6 +44,8 @@ function fixture(t) {
     "bin/node": '#!/bin/sh\nexec "$TEST_NODE" "$@"\n',
     LICENSE: "test runtime license",
   });
+  // The private runtime archive above represents Linux x64 on every CI host.
+  write(path.join(home, "tools/uname"), '#!/bin/sh\ncase "$1" in -s) echo Linux ;; -m) echo x86_64 ;; esac\n');
   const script = installer.replace(/^cli_sha=[0-9a-f]{64}$/m, "cli_sha=" + core)
     .replace(/^mcp_sha=[0-9a-f]{64}$/m, "mcp_sha=" + mcp)
     .replace(/(platform=linux-x64; digest=)[0-9a-f]{64}/, "$1" + runtime);
@@ -87,7 +89,6 @@ test("piped installation handles spaces, forwards arguments and leaves the shell
 test("an incompatible Node triggers a private runtime and MCP survives a reinstall", t => {
   const { run, home, write } = fixture(t);
   write(path.join(home, "tools/node"), "#!/bin/sh\nexit 1\n");
-  write(path.join(home, "tools/uname"), '#!/bin/sh\ncase "$1" in -s) echo Linux ;; -m) echo x86_64 ;; esac\n');
   const prefix = path.join(home, "custom prefix");
   for (const args of [["--with-mcp"], []]) {
     const result = run("--prefix", prefix, ...args);
@@ -109,7 +110,9 @@ test("missing npm archives fall back to the matching GitHub release with the sam
   const second = run();
   assert.notEqual(second.status, 0);
   assert.match(second.stderr, /SHA-256 mismatch for https:\/\/github\.com/);
-  assert.equal(execFileSync(cli, ["--version"], { encoding: "utf8" }).trim(), version);
+  // Node 18 uses the private runtime fixture when installing the MCP companion.
+  const env = { ...process.env, TEST_NODE: process.execPath };
+  assert.equal(execFileSync(cli, ["--version"], { encoding: "utf8", env }).trim(), version);
 });
 
 test("a corrupted download leaves the installed command and existing files intact", t => {
