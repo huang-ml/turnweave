@@ -13,10 +13,21 @@ die() {
   exit 1
 }
 
+fetch_archive() {
+  curl -qfsL --proto '=https' --proto-redir '=https' --connect-timeout 15 \
+    --max-time 300 --retry 2 --output "$2" "$1"
+}
+
 download() {
-  local url=$1 file=$2 expected=$3 digest
-  curl -qfsSL --proto '=https' --proto-redir '=https' --connect-timeout 15 \
-    --max-time 300 --retry 2 --output "$file" "$url" || die "Could not download $url"
+  local url=$1 file=$2 expected=$3 fallback=${4:-} digest
+  # GitHub carries the same signed-off package bytes while npm mirrors catch up.
+  # A checksum failure always stops installation, even if another copy exists.
+  if ! fetch_archive "$url" "$file"; then
+    [[ -n $fallback ]] || die "Could not download $url"
+    printf 'Using the Turnweave release archive from GitHub.\n'
+    url=$fallback
+    fetch_archive "$url" "$file" || die "Could not download $url"
+  fi
   if command -v sha256sum >/dev/null; then
     digest=$(sha256sum < "$file")
   else
@@ -68,6 +79,7 @@ cleanup() {
 
 main() {
   local prefix=${HOME:-}/.local registry=https://registry.npmjs.org
+  local release="https://github.com/huang-ml/turnweave/releases/download/v$version"
   local packages executable
   new_link=
   mcp=0
@@ -114,10 +126,10 @@ main() {
   unset TURNWEAVE_ADAPTERS TURNWEAVE_MCP_MODULE
   prepare_node
   printf 'Installing Turnweave %s...\n' "$version"
-  download "$registry/turnweave/-/turnweave-$version.tgz" "$work/cli.tgz" "$cli_sha"
+  download "$registry/turnweave/-/turnweave-$version.tgz" "$work/cli.tgz" "$cli_sha" "$release/turnweave-$version.tgz"
   packages=("$work/cli.tgz")
   if (( mcp )); then
-    download "$registry/turnweave-mcp/-/turnweave-mcp-$version.tgz" "$work/mcp.tgz" "$mcp_sha"
+    download "$registry/turnweave-mcp/-/turnweave-mcp-$version.tgz" "$work/mcp.tgz" "$mcp_sha" "$release/turnweave-mcp-$version.tgz"
     packages+=("$work/mcp.tgz")
   fi
   printf '{"private":true}\n' > package.json

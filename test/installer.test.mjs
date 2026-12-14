@@ -52,8 +52,14 @@ function fixture(t) {
 set -eu
 while [ "$1" != --output ]; do shift; done
 case "$3" in
+  https://registry.npmjs.org/*) if [ -f "$HOME/missing" ]; then exit 22; fi ;;
+  https://github.com/*) echo "$3" >> "$HOME/mirrors" ;;
+esac
+case "$3" in
   https://registry.npmjs.org/turnweave/-/turnweave-${version}.tgz) file=core ;;
   https://registry.npmjs.org/turnweave-mcp/-/turnweave-mcp-${version}.tgz) file=mcp ;;
+  https://github.com/huang-ml/turnweave/releases/download/v${version}/turnweave-${version}.tgz) file=core ;;
+  https://github.com/huang-ml/turnweave/releases/download/v${version}/turnweave-mcp-${version}.tgz) file=mcp ;;
   https://nodejs.org/dist/v${nodeVersion}/node-v${nodeVersion}-linux-x64.tar.gz) file=node ;;
   *) exit 22 ;;
 esac
@@ -93,6 +99,19 @@ test("an incompatible Node triggers a private runtime and MCP survives a reinsta
   }
 });
 
+test("missing npm archives fall back to the matching GitHub release with the same pinned digests", t => {
+  const { home, run, cli, write } = fixture(t);
+  write(path.join(home, "missing"), "");
+  const first = run("--with-mcp");
+  assert.equal(first.status, 0, first.stderr);
+  assert.equal(fs.readFileSync(path.join(home, "mirrors"), "utf8").trim().split("\n").length, 2);
+  fs.appendFileSync(path.join(home, "mcp.tgz"), "damaged");
+  const second = run();
+  assert.notEqual(second.status, 0);
+  assert.match(second.stderr, /SHA-256 mismatch for https:\/\/github\.com/);
+  assert.equal(execFileSync(cli, ["--version"], { encoding: "utf8" }).trim(), version);
+});
+
 test("a corrupted download leaves the installed command and existing files intact", t => {
   const { home, run, cli, prefix } = fixture(t);
   const first = run();
@@ -101,6 +120,7 @@ test("a corrupted download leaves the installed command and existing files intac
   const result = run();
   assert.notEqual(result.status, 0);
   assert.match(result.stderr, /SHA-256 mismatch/);
+  assert.equal(fs.existsSync(path.join(home, "mirrors")), false);
   assert.equal(execFileSync(cli, ["--version"], { encoding: "utf8" }).trim(), version);
   assert.equal(fs.existsSync(path.join(prefix, "lib/.turnweave-install")), false);
 });
