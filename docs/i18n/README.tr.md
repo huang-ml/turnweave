@@ -8,7 +8,19 @@
 
 ## Kurulum
 
-CLI için Node.js 18.18 veya üzeri gerekir. Kayıtlı bir Claude Code oturumunu sürdürmek için Codex’te oturum açın. Bu işlem için MCP gerekmez.
+Kayıtlı bir Claude Code oturumunu sürdürmek için Codex’te oturum açın. Bu işlem için MCP gerekmez.
+
+**macOS / Linux** · [Kurulum betiğini inceleyin](https://github.com/huang-ml/turnweave/blob/main/install.sh)
+
+```bash
+curl -fsSL https://raw.githubusercontent.com/huang-ml/turnweave/main/install.sh | bash
+```
+
+Betik, `sudo` kullanmadan komutu `~/.local/bin` dizinine kurar ve gerekirse Turnweave için ayrı bir Node.js kopyası indirir. Terminal `turnweave` komutunu bulamazsa ekrandaki `PATH` yönergelerini izleyin.
+
+**Alternatif olarak npm kullanın**
+
+CLI için Node.js 18.18 veya üzeri gerekir.
 
 ```bash
 npm install --global turnweave@1.0.0

@@ -8,7 +8,13 @@ For a [session handoff](./handoffs.md), use the Turnweave CLI alone. You can als
 
 ## Install the server
 
-Use Node.js 20 or later. Install the CLI and companion at the same version, from the same registry and in the same npm prefix.
+On macOS or Linux, use the [Bash installer](./getting-started.md) with `--with-mcp`. If you have already used the installer, rerun it with the same prefix.
+
+```bash
+curl -fsSL https://raw.githubusercontent.com/huang-ml/turnweave/main/install.sh | bash -s -- --with-mcp
+```
+
+For an npm installation, use Node.js 20 or later. Install the CLI and companion at the same version, from the same registry and in the same npm prefix.
 
 ```bash
 npm install --global turnweave@1.0.0 turnweave-mcp@1.0.0

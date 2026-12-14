@@ -2,9 +2,34 @@
 
 # Getting started
 
-## Install Turnweave
+## Install with Bash on macOS or Linux
 
-The standalone CLI requires Node.js 18.18 or later. It handles session handoffs on its own. Use Node.js 20 or later for a source checkout or the optional [MCP server](./mcp.md).
+The [Bash installer](https://github.com/huang-ml/turnweave/blob/main/install.sh) installs the CLI for your account. It leaves your shell startup files and global npm packages unchanged.
+
+```bash
+curl -fsSL https://raw.githubusercontent.com/huang-ml/turnweave/main/install.sh | bash
+```
+
+The command lives at `~/.local/bin/turnweave`. If your shell cannot find it, run `export PATH="$HOME/.local/bin:$PATH"` in the current terminal. To keep that setting, add the same line to your shell profile.
+
+The installer reuses compatible Node.js and npm installations. If either is missing or too old, it downloads a private [Node.js runtime](https://nodejs.org/en/download/archive/v24.24.0) on macOS or Linux with glibc, for x64 or arm64. This requires Bash, curl, `sha256sum` or `shasum`, and `tar` for the runtime download. The installer checks the SHA-256 digests of the release archives and any downloaded runtime before unpacking them.
+
+For an optional [MCP server](./mcp.md), add `--with-mcp`. Use `--prefix` to choose another writable directory. For example, you can download and review the script first, then install both packages in a custom location.
+
+```bash
+installer=$(mktemp)
+curl -fsSL https://raw.githubusercontent.com/huang-ml/turnweave/main/install.sh -o "$installer"
+less "$installer"
+bash "$installer" --with-mcp --prefix "$HOME/tools"
+export PATH="$HOME/tools/bin:$PATH"
+turnweave --version
+```
+
+Rerun the installer with the same prefix to update. It keeps an existing MCP companion and refuses to replace unrelated commands. To uninstall this copy, remove the `bin/turnweave` link and the `lib/turnweave` directory under that prefix. [Saved sessions and checkpoints](./storage.md) live separately.
+
+## Install with npm
+
+Choose this option if you manage CLI tools through npm. The standalone CLI requires Node.js 18.18 or later. Use Node.js 20 or later for a source checkout or the optional MCP server.
 
 ```bash
 npm install --global turnweave@1.0.0

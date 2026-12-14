@@ -25,6 +25,7 @@ Live handoffs require a configured target agent and can consume provider quota.
 
 ```text
 bin/turnweave.mjs     npm executable and top-level error handling
+install.sh            per-user Bash installer for the published CLI and optional MCP server
 scripts/turnweave     source checkout launcher for POSIX shells
 scripts/check.mjs     recursive JavaScript syntax checks for development and CI
 src/
@@ -71,6 +72,13 @@ state changes and delivery logic in the domain modules so hooks and the CLI
 can share them. Keep command examples synchronized across the READMEs.
 `node --test test/docs.test.mjs` checks the links, examples and command coverage.
 Use `node scripts/publish-docs.mjs --dry-run` for a local reference preview.
+
+Run `node --test test/installer.test.mjs` to exercise the Bash installer with
+local archives and offline npm. After a stable release is available on npm,
+update `version`, `cli_sha` and `mcp_sha` in `install.sh` from the unscoped
+tarballs in the release's `SHA256SUMS`. Confirm both hashes against npm.
+When changing the fallback Node.js version, refresh all platform digests from
+the official Node.js checksums and the download link in the installation guide.
 
 Turnweave uses Node ESM. Core uses Koffi for locking and loads YAML, picomatch, smol-toml and jsonc-parser for project context. The optional
 `packages/mcp` companion owns the official MCP SDK and Zod.

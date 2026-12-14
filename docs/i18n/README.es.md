@@ -8,7 +8,19 @@
 
 ## Instalación
 
-La CLI requiere Node.js 18.18 o posterior. Inicia sesión en Codex para retomar una sesión guardada de Claude Code. Para ello puedes prescindir de MCP.
+Inicia sesión en Codex para retomar una sesión guardada de Claude Code. Para ello puedes prescindir de MCP.
+
+**macOS / Linux** · [Revisar el instalador](https://github.com/huang-ml/turnweave/blob/main/install.sh)
+
+```bash
+curl -fsSL https://raw.githubusercontent.com/huang-ml/turnweave/main/install.sh | bash
+```
+
+El instalador coloca el comando en `~/.local/bin` sin usar `sudo` y descarga una copia privada de Node.js si hace falta. Si la terminal no encuentra `turnweave`, sigue las indicaciones sobre `PATH` que muestra el instalador.
+
+**O usa npm**
+
+La CLI requiere Node.js 18.18 o posterior.
 
 ```bash
 npm install --global turnweave@1.0.0

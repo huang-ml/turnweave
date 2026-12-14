@@ -8,7 +8,19 @@
 
 ## Cài đặt
 
-Turnweave CLI cần Node.js 18.18 trở lên. Đăng nhập Codex để làm tiếp một phiên Claude Code đã lưu. Bạn không cần cài MCP để chuyển phiên.
+Đăng nhập Codex để làm tiếp một phiên Claude Code đã lưu. Bạn không cần cài MCP để chuyển phiên.
+
+**macOS / Linux** · [Xem mã cài đặt](https://github.com/huang-ml/turnweave/blob/main/install.sh)
+
+```bash
+curl -fsSL https://raw.githubusercontent.com/huang-ml/turnweave/main/install.sh | bash
+```
+
+Lệnh này cài Turnweave vào `~/.local/bin` mà không cần `sudo`. Trình cài sẽ tải bản Node.js riêng nếu cần. Nếu terminal chưa nhận lệnh `turnweave`, hãy chạy dòng `export PATH` mà trình cài in ra.
+
+**Hoặc dùng npm**
+
+Turnweave CLI cần Node.js 18.18 trở lên.
 
 ```bash
 npm install --global turnweave@1.0.0

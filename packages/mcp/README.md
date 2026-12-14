@@ -6,7 +6,13 @@ For a Claude Code to Codex handoff in the terminal, the Turnweave CLI alone is e
 
 ## Install
 
-Use Node.js 20 or later. Install matching versions of the CLI and companion together.
+On macOS or Linux, the [Bash installer](https://github.com/huang-ml/turnweave/blob/main/install.sh) can install both packages for your account.
+
+```bash
+curl -fsSL https://raw.githubusercontent.com/huang-ml/turnweave/main/install.sh | bash -s -- --with-mcp
+```
+
+For npm, use Node.js 20 or later and install matching versions together.
 
 ```bash
 npm install --global turnweave@1.0.0 turnweave-mcp@1.0.0

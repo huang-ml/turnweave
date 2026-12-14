@@ -8,7 +8,19 @@
 
 ## インストール
 
-CLI には Node.js 18.18 以上が必要です。保存済みの Claude Code セッションを引き継ぐには、Codex にログインしてください。この手順では MCP は不要です。
+保存済みの Claude Code セッションを引き継ぐには、Codex にログインしてください。この手順では MCP は不要です。
+
+**macOS / Linux** · [インストールスクリプトを確認](https://github.com/huang-ml/turnweave/blob/main/install.sh)
+
+```bash
+curl -fsSL https://raw.githubusercontent.com/huang-ml/turnweave/main/install.sh | bash
+```
+
+`sudo` を使わずに `~/.local/bin` にインストールします。必要に応じて Turnweave 専用の Node.js をダウンロードします。`turnweave` が見つからない場合は、表示された手順に従って `PATH` を設定してください。
+
+**npm を使う場合**
+
+CLI には Node.js 18.18 以上が必要です。
 
 ```bash
 npm install --global turnweave@1.0.0

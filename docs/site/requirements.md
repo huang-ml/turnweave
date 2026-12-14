@@ -2,7 +2,7 @@
 
 # Requirements
 
-- Use Node.js **20 or later** for a checkout or the optional MCP package. The standalone core CLI requires Node.js **18.18 or later**.
+- The [Bash installer](./getting-started.md) can supply a private Node.js runtime on macOS and glibc-based Linux on x64 and arm64. For manual installation, use Node.js **20 or later** for a checkout or the optional MCP package. The standalone core CLI requires Node.js **18.18 or later**.
 - The source launcher targets macOS and Linux. Native integration coverage on Windows varies by agent.
 - Sign in to the agents you intend to run. The text-only Claude Code to Codex path can start with a saved Claude transcript and a working Codex installation.
 
