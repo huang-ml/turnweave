@@ -1,0 +1,17 @@
+{
+  "name": "turnweave",
+  "owner": {
+    "name": "Turnweave"
+  },
+  "metadata": {
+    "description": "Turnweave plugin for Claude Code",
+    "version": "0.14.0-dev.0"
+  },
+  "plugins": [
+    {
+      "name": "turnweave",
+      "source": "./plugin",
+      "description": "Hand Claude Code sessions to other supported coding agents with /turnweave"
+    }
+  ]
+}

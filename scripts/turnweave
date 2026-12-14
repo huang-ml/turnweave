@@ -1,0 +1,9 @@
+#!/bin/sh
+# Run this checkout and let its child agents find the same CLI for their hooks.
+set -eu
+here=$(CDPATH= cd -P "$(dirname "$0")" && pwd)
+case "${PATH:-}" in
+  "$here":*|"$here") ;;
+  *) export PATH="$here${PATH:+:$PATH}" ;;
+esac
+exec node "$here/../bin/turnweave.mjs" "$@"

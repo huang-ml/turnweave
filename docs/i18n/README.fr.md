@@ -1,0 +1,51 @@
+# ![Turnweave](../assets/turnweave.webp)
+
+[English](../../README.md) · [Tiếng Việt](README.vi.md) · [简体中文](README.zh-CN.md) · [日本語](README.ja.md) · [한국어](README.ko.md) · [Español](README.es.md) · [Português (BR)](README.pt-BR.md) · **Français** · [Deutsch](README.de.md) · [Türkçe](README.tr.md)
+
+**Poursuivez dans Codex une tâche commencée avec Claude Code, puis rapportez le résultat dans Claude.** Chaque agent conserve sa session, ses extensions, ses identifiants et ses permissions. Turnweave transmet la conversation et les décisions utiles à l’agent suivant.
+
+Version préliminaire · Claude Code · Codex · Grok · Antigravity · OpenCode
+
+## Exécuter depuis les sources
+
+Utilisez Git et Node.js 20 ou une version ultérieure sous macOS ou Linux et connectez-vous à vos agents. Si vous avez déjà cloné le dépôt, commencez par `npm ci` à sa racine. La modification de `PATH` se limite au terminal actuel.
+
+```bash
+git clone https://github.com/huang-ml/turnweave.git
+cd turnweave
+npm ci --ignore-scripts
+export PATH="$PWD/scripts:$PATH"
+turnweave doctor
+```
+
+Dans le même terminal, ouvrez le répertoire du projet dans lequel vous avez lancé Claude Code. Les sessions apparaissent par date de mise à jour, de la plus récente à la plus ancienne.
+
+```bash
+turnweave sessions claude
+```
+
+## Reprendre une session dans Codex
+
+Remplacez `UUID` par l’identifiant complet de la session. L’aperçu lit la conversation sans associer les sessions ni lancer Codex.
+
+```bash
+session_id='UUID'
+turnweave handoff codex --from claude --session "$session_id" --no-import --dry-run
+```
+
+Vérifiez l’aperçu, puis exécutez cette commande dans le même répertoire pour que Codex ait accès aux modifications en attente de commit.
+
+```bash
+turnweave handoff codex --from claude --session "$session_id" --no-import && turnweave codex
+```
+
+- **`--no-import`** lance Codex avec un message de taille limitée et le chemin du texte intégral extrait. Retirez cette option des deux commandes pour utiliser l’extension d’importation officielle d’OpenAI lors du premier transfert.
+- **`--include-memory`** ajoute le fichier `MEMORY.md` du projet Claude à ce transfert uniquement. Relisez-le au préalable. Son contenu peut apparaître dans les arguments du processus, les points de contrôle locaux et les requêtes adressées au fournisseur de l’agent destinataire.
+
+## Changer d’agent en cours de session
+
+Lancez `turnweave doctor --fix` pour examiner les hooks et les compétences avant leur installation. Démarrez `turnweave claude`, saisissez `/turnweave codex` dans Claude Code et utilisez `$turnweave claude` dans Codex pour revenir. Chaque fil de travail (lane) associe une session par agent.
+
+---
+
+[Guides](../README.md) · [Transferts](../site/handoffs.md) · [Confidentialité](../site/privacy.md) · [Dépannage](../site/troubleshooting.md) · [Contribuer](../DEVELOPMENT.md) · [MIT](../../LICENSE)

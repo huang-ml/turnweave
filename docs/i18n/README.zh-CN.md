@@ -1,0 +1,51 @@
+# ![Turnweave](../assets/turnweave.webp)
+
+[English](../../README.md) · [Tiếng Việt](README.vi.md) · **简体中文** · [日本語](README.ja.md) · [한국어](README.ko.md) · [Español](README.es.md) · [Português (BR)](README.pt-BR.md) · [Français](README.fr.md) · [Deutsch](README.de.md) · [Türkçe](README.tr.md)
+
+**在 Codex 中接着做 Claude Code 的任务，再把结果带回 Claude。** 每个智能体都有独立的会话、插件、凭据和权限。Turnweave 会传递下一个智能体需要的对话内容和决策。
+
+开发者预览版 · Claude Code · Codex · Grok · Antigravity · OpenCode
+
+## 从源码运行
+
+在 macOS 或 Linux 上准备好 Git 和 Node.js 20 或更高版本，并登录要使用的智能体。如果已克隆仓库，请在仓库根目录从 `npm ci` 开始执行。`PATH` 设置仅对当前终端有效。
+
+```bash
+git clone https://github.com/huang-ml/turnweave.git
+cd turnweave
+npm ci --ignore-scripts
+export PATH="$PWD/scripts:$PATH"
+turnweave doctor
+```
+
+在同一终端中进入最初启动 Claude Code 的项目目录。会话按最后更新时间从新到旧排列。
+
+```bash
+turnweave sessions claude
+```
+
+## 在 Codex 中接续已有会话
+
+将 `UUID` 替换为完整的会话 ID。预览会读取对话记录，无需绑定会话或启动 Codex。
+
+```bash
+session_id='UUID'
+turnweave handoff codex --from claude --session "$session_id" --no-import --dry-run
+```
+
+确认预览后在同一目录运行以下命令，Codex 就能看到尚未提交的修改。
+
+```bash
+turnweave handoff codex --from claude --session "$session_id" --no-import && turnweave codex
+```
+
+- **`--no-import`** 用一段有长度限制的提示词启动 Codex，并提供完整提取文本的路径。若希望首次切换时使用 OpenAI 官方导入插件，请从两条命令中都去掉此选项。
+- **`--include-memory`** 仅在本次交接中附上 Claude 项目的 `MEMORY.md`。请先检查文件，内容可能出现在进程参数、本地检查点和发给接收方模型服务商的请求中。
+
+## 在智能体内切换
+
+运行 `turnweave doctor --fix`，确认要安装的钩子和技能。用 `turnweave claude` 启动，在 Claude Code 中输入 `/turnweave codex`，再在 Codex 中用 `$turnweave claude` 返回。每条工作线（lane）为每个智能体绑定一个会话。
+
+---
+
+[指南](../README.md) · [会话交接](../site/handoffs.md) · [隐私](../site/privacy.md) · [故障排查](../site/troubleshooting.md) · [参与开发](../DEVELOPMENT.md) · [MIT](../../LICENSE)

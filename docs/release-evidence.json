@@ -1,0 +1,92 @@
+{
+  "version": "0.14.0-dev.0",
+  "baseTag": "v0.13.0",
+  "baseCommit": "374a48c216bfca010597dc55fab3bd79ec87fc7f",
+  "entries": [
+    {
+      "sha256": "4f6a866d07dac75a88e8c1c340d0c79a5ca907a26549e9381016d1f7ddadb424",
+      "files": [
+        "package.json",
+        "bin/turnweave.mjs",
+        "plugin/.claude-plugin/plugin.json",
+        "src/storage.mjs"
+      ],
+      "rationale": "Introduces the Turnweave commands, plugin and isolated runtime paths."
+    },
+    {
+      "sha256": "d696e4c10982aedca1c76e435b292592e2d7aafe5e595afe4d60311acb93800c",
+      "files": [
+        "src/discover.mjs",
+        "src/cli/handoff.mjs",
+        "test/session-selection.test.mjs"
+      ],
+      "rationale": "Lists and validates project sessions and orders Codex candidates by modification time."
+    },
+    {
+      "sha256": "b2a706af82945534ffa1f70bc21cc82c1b0f0cf759d5f2c741a07431f1781ad4",
+      "files": [
+        "src/handoff.mjs",
+        "src/agents/claude.mjs",
+        "src/delta.mjs",
+        "src/transfer.mjs"
+      ],
+      "rationale": "Controls optional import, project memory and deduplication of imported turns."
+    },
+    {
+      "sha256": "215cca22410dbb3e0bea236fedf6f68be90fb8773179bb8e347c8d7fce2ab4c2",
+      "files": [
+        "src/cli.mjs",
+        "src/cli/lanes.mjs",
+        "README.md",
+        "docs/i18n/README.vi.md"
+      ],
+      "rationale": "Groups command handlers and provides translated usage guides."
+    },
+    {
+      "sha256": "62c90b12eae5ab6dd1a4b9db465dc0afe38ec79e4e70d7a0788f4ccf87963806",
+      "files": [
+        "packages/mcp/package.json",
+        "package-lock.json",
+        "test/integration/package-install.mjs"
+      ],
+      "rationale": "Updates companion dependencies and verifies clean installs."
+    },
+    {
+      "sha256": "0cc0e7ac0b38df9e860888becf5027e0f624a7e7d31af454665464800861f3da",
+      "files": [
+        "src/discover.mjs",
+        "src/hooks.mjs",
+        "src/launcher/link.mjs",
+        "src/handoff/selection.mjs",
+        "test/session-selection.test.mjs",
+        "test/hooks.test.mjs",
+        "test/adopt-started.test.mjs"
+      ],
+      "rationale": "Exercises project boundaries, stale lane pins and competing links under the state lock."
+    },
+    {
+      "sha256": "7eb08bafc4ccc23a933d082f39872253e58e73d13011d205c5d4da2dc715a3c4",
+      "files": [
+        "src/handoff/plan.mjs",
+        "src/handoff/commit.mjs",
+        "src/state/schema.mjs",
+        "src/storage/registry.mjs",
+        "src/launcher/command.mjs",
+        "test/delta.test.mjs"
+      ],
+      "rationale": "Shares delivery calculations across both paths and checks byte limits at the boundary."
+    },
+    {
+      "sha256": "0359ce4f54bad8371b5c73ddf04e05a1f8b89ba4be48fa2ff45db7088a9c7b0c",
+      "files": [
+        "src/agents/codex.mjs",
+        "test/config.test.mjs",
+        "scripts/check.mjs",
+        "test/check.test.mjs",
+        "test/integration/claude-codex.mjs",
+        "docs/DEVELOPMENT.md"
+      ],
+      "rationale": "Covers malformed configuration, syntax check exit codes and a synthetic conversation through the official import helper."
+    }
+  ]
+}

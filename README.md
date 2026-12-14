@@ -1,0 +1,51 @@
+# ![Turnweave](docs/assets/turnweave.webp)
+
+**English** · [Tiếng Việt](docs/i18n/README.vi.md) · [简体中文](docs/i18n/README.zh-CN.md) · [日本語](docs/i18n/README.ja.md) · [한국어](docs/i18n/README.ko.md) · [Español](docs/i18n/README.es.md) · [Português (BR)](docs/i18n/README.pt-BR.md) · [Français](docs/i18n/README.fr.md) · [Deutsch](docs/i18n/README.de.md) · [Türkçe](docs/i18n/README.tr.md)
+
+**Continue a Claude Code task in Codex and bring the result back.** Each agent keeps its own session, plugins, credentials and permissions. Turnweave passes the conversation and decisions the next agent needs.
+
+Developer preview · Claude Code · Codex · Grok · Antigravity · OpenCode
+
+## Run from source
+
+Use Git and Node.js 20+ on macOS or Linux. Sign in to your agents. If you already have a checkout, start with `npm ci` in its root directory. The PATH change lasts for this terminal.
+
+```bash
+git clone https://github.com/huang-ml/turnweave.git
+cd turnweave
+npm ci --ignore-scripts
+export PATH="$PWD/scripts:$PATH"
+turnweave doctor
+```
+
+In the same terminal, switch to the directory where you started Claude Code. List sessions by last update, newest first.
+
+```bash
+turnweave sessions claude
+```
+
+## Continue a saved session in Codex
+
+Replace `UUID` with the full session ID. Previewing reads the transcript without linking a session or starting Codex.
+
+```bash
+session_id='UUID'
+turnweave handoff codex --from claude --session "$session_id" --no-import --dry-run
+```
+
+Check the preview, then run the handoff from the same directory to keep your uncommitted edits.
+
+```bash
+turnweave handoff codex --from claude --session "$session_id" --no-import && turnweave codex
+```
+
+- **`--no-import`** starts Codex with a limited prompt and a path to the full extracted text. Omit it from both commands to use the official OpenAI import plugin on the first switch.
+- **`--include-memory`** optionally adds the Claude project's `MEMORY.md` for this handoff only. Review it first. Its contents can appear in process arguments, local checkpoints and requests to the receiving provider.
+
+## Switch inside an agent
+
+Run `turnweave doctor --fix` to review the hooks and skills before installing them. Start with `turnweave claude`, type `/turnweave codex` in Claude Code and use `$turnweave claude` in Codex to return. Each lane links one session per agent.
+
+---
+
+[Guides](docs/README.md) · [Handoffs](docs/site/handoffs.md) · [Privacy](docs/site/privacy.md) · [Troubleshooting](docs/site/troubleshooting.md) · [Contributing](docs/DEVELOPMENT.md) · [MIT](LICENSE)

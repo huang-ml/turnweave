@@ -1,0 +1,74 @@
+{
+  "name": "turnweave",
+  "version": "0.14.0-dev.0",
+  "description": "Resume coding tasks across Claude Code, Codex, Grok, Antigravity and OpenCode.",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/huang-ml/turnweave.git"
+  },
+  "homepage": "https://github.com/huang-ml/turnweave#readme",
+  "bugs": {
+    "url": "https://github.com/huang-ml/turnweave/issues"
+  },
+  "type": "module",
+  "exports": {
+    "./adapter-sdk": "./src/adapter-sdk.mjs",
+    "./experimental/aider": "./src/experimental/aider.mjs",
+    "./experimental/pi": "./src/experimental/pi.mjs",
+    "./src/*": "./src/*",
+    "./package.json": "./package.json"
+  },
+  "bin": {
+    "turnweave": "bin/turnweave.mjs"
+  },
+  "files": [
+    "bin/",
+    "src/",
+    "plugin/",
+    "codex/",
+    ".claude-plugin/",
+    "docs/",
+    "CHANGELOG.md",
+    "README.md",
+    "LICENSE"
+  ],
+  "scripts": {
+    "test": "node --import ./test/setup.mjs --test test/*.test.mjs",
+    "test:global": "node --import ./test/setup.mjs --test test/*.test.mjs",
+    "test:package": "node test/integration/package-install.mjs",
+    "test:native": "node test/integration/claude-codex.mjs",
+    "check": "node scripts/check.mjs",
+    "eval": "node bin/turnweave.mjs eval --json",
+    "prepublishOnly": "node bin/turnweave.mjs release-check --evidence --json"
+  },
+  "engines": {
+    "node": ">=18.18"
+  },
+  "license": "MIT",
+  "keywords": [
+    "claude-code",
+    "codex",
+    "grok",
+    "antigravity",
+    "ai-agents",
+    "coding-agents",
+    "context",
+    "session",
+    "turnweave",
+    "cli",
+    "developer-tools"
+  ],
+  "publishConfig": {
+    "access": "public"
+  },
+  "dependencies": {
+    "koffi": "3.3.0"
+  },
+  "devDependencies": {
+    "turnweave-mcp": "file:packages/mcp",
+    "@hono/node-server": "2.1.11",
+    "@modelcontextprotocol/sdk": "1.32.2",
+    "zod": "4.6.7",
+    "yaml": "2.9.1"
+  }
+}
