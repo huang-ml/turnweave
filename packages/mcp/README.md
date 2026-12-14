@@ -1,7 +1,15 @@
 # Turnweave MCP companion
 
 This optional stdio transport implements Turnweave MCP API 1 and requires
-Node.js 20 or later. Use the matching core and companion from one checkout.
+Node.js 20 or later. Install the matching CLI and companion together.
+
+```bash
+npm install --global turnweave@1.0.0-beta.1 turnweave-mcp@1.0.0-beta.1
+turnweave mcp --project /absolute/path/to/project
+```
+
+The GitHub Packages pair uses `@huang-ml/turnweave` and `@huang-ml/turnweave-mcp`.
+See the [installation guide](https://github.com/huang-ml/turnweave/blob/main/docs/site/getting-started.md) for registry setup and tarball installation.
 
 From the repository root, install the local companion and start the server.
 

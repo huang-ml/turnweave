@@ -4,7 +4,16 @@
 
 **Claude Code’da başladığınız işi Codex’te sürdürün ve sonucu Claude’a geri taşıyın.** Her ajan kendi oturumunu, eklentilerini, kimlik bilgilerini ve izinlerini korur. Turnweave bir sonraki ajanın ihtiyaç duyduğu konuşmaları ve kararları aktarır.
 
-Geliştirici önizlemesi · Claude Code · Codex · Grok · Antigravity · OpenCode
+[1.0.0-beta.1](https://github.com/huang-ml/turnweave/releases/tag/v1.0.0-beta.1) · Claude Code · Codex · Grok · Antigravity · OpenCode
+
+## Beta sürümünü kurma
+
+Node.js 20 veya daha yeni bir sürüm kullanın. İsteğe bağlı MCP sunucusu için CLI ile birlikte `turnweave-mcp@1.0.0-beta.1` paketini kurun.
+
+```bash
+npm install --global turnweave@1.0.0-beta.1
+turnweave --version
+```
 
 ## Kaynak koddan çalıştırma
 

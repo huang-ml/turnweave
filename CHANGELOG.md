@@ -1,6 +1,13 @@
 # Turnweave changelog
 
-## [0.14.0-dev.0] — Unreleased
+## [1.0.0-beta.1] — 2026-12-14
+
+- Prepare matching beta versions of the Turnweave CLI, MCP companion, Claude Code plugin and marketplace. Add installation instructions to all ten quick starts.
+- Resolve the MCP companion in the same npm scope as the CLI. Test both the unscoped and GitHub Packages variants in clean installations.
+- Build checksummed release archives and verify both scoped tarballs before publishing them through the GitHub Packages workflow.
+- Add an explicit beta release profile that requires the native Claude Code to Codex import and scoped package tests. Keep live provider checks for the full release profile.
+
+## [0.14.0-dev.0] — 2026-12-14 · Source preview
 
 - Use the `turnweave` CLI, `/turnweave` plugin, `$turnweave` skill and `TURNWEAVE_*` settings. This build has its own local store.
 - List Claude Code and Codex sessions by project and choose a specific UUID for a handoff. Find resumed Codex sessions by last write time.

@@ -4,7 +4,16 @@
 
 **Claude Code で始めた作業を Codex で続け、結果を Claude に持ち帰れます。** セッション、プラグイン、認証情報、権限はエージェントごとに独立しています。Turnweave は次のエージェントに必要な会話と決定事項を引き継ぎます。
 
-開発者向けプレビュー · Claude Code · Codex · Grok · Antigravity · OpenCode
+[1.0.0-beta.1](https://github.com/huang-ml/turnweave/releases/tag/v1.0.0-beta.1) · Claude Code · Codex · Grok · Antigravity · OpenCode
+
+## ベータ版をインストールする
+
+Node.js 20 以上を使用してください。MCP サーバーが必要な場合は、CLI と一緒に `turnweave-mcp@1.0.0-beta.1` をインストールします。
+
+```bash
+npm install --global turnweave@1.0.0-beta.1
+turnweave --version
+```
 
 ## ソースから実行する
 

@@ -4,7 +4,16 @@
 
 **Làm tiếp công việc từ Claude Code trong Codex rồi chuyển kết quả về Claude.** Mỗi agent dùng phiên làm việc, plugin, thông tin đăng nhập và quyền truy cập riêng. Turnweave chuyển nội dung trao đổi và những quyết định mà agent tiếp theo cần biết.
 
-Bản thử nghiệm · Claude Code · Codex · Grok · Antigravity · OpenCode
+[1.0.0-beta.1](https://github.com/huang-ml/turnweave/releases/tag/v1.0.0-beta.1) · Claude Code · Codex · Grok · Antigravity · OpenCode
+
+## Cài bản beta
+
+Dùng Node.js 20 trở lên. Nếu cần máy chủ MCP, cài thêm `turnweave-mcp@1.0.0-beta.1` cùng với CLI.
+
+```bash
+npm install --global turnweave@1.0.0-beta.1
+turnweave --version
+```
 
 ## Chạy từ mã nguồn
 

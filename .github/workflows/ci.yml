@@ -86,6 +86,9 @@ jobs:
         env:
           TURNWEAVE_ACCEPTANCE_PYTHON: ${{ steps.python.outputs.python-path }}
         run: npm run test:package
+      - name: Install and verify scoped GitHub Packages variants
+        if: matrix.node == '24' && runner.os == 'Linux'
+        run: npm run test:github-packages
 
   native-pi-windows:
     name: native Pi 0.85.1 transport · windows-latest

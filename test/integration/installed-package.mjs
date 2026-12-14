@@ -12,7 +12,8 @@ const installed = process.argv[2];
 const coreOnly = process.argv.includes("--core-only");
 assert.ok(installed && path.isAbsolute(installed), "pass an installed package root");
 const manifest = JSON.parse(fs.readFileSync(path.join(installed, "package.json"), "utf8"));
-assert.equal(manifest.name, "turnweave");
+assert.equal(manifest.name, process.argv.includes("--github-packages") ? "@huang-ml/turnweave" : "turnweave");
+const companionName = `${manifest.name}-mcp`;
 for (const absent of ["test", "notes", ".turnweave"]) assert.equal(fs.existsSync(path.join(installed, absent)), false);
 for (const required of ["src/agents/aider_driver.py", "src/agents/aider_lock.py", "codex/SKILL.md"]) {
   assert.ok(fs.statSync(path.join(installed, required)).isFile());
@@ -156,7 +157,7 @@ try {
   const plugins = path.join(root, "experimental.json");
   const installedRequire = createRequire(path.join(installed, "package.json"));
   fs.writeFileSync(plugins, JSON.stringify({ apiVersion: 1, modules: ["aider", "pi"].map((id) =>
-    installedRequire.resolve(`turnweave/experimental/${id}`)) }));
+    installedRequire.resolve(`${manifest.name}/experimental/${id}`)) }));
   const candidates = spawnSync(process.execPath, [cli, "adapters", "--json"], {
     cwd: empty, env: { ...env, TURNWEAVE_ADAPTERS: plugins }, encoding: "utf8", timeout: 15000,
   });
@@ -166,7 +167,7 @@ try {
   assert.equal(fs.existsSync(env.TURNWEAVE_HOME), false, "loading descriptors must not initialize storage");
   assert.deepEqual(fs.readdirSync(empty), []);
   if (coreOnly) {
-    assert.throws(() => installedRequire.resolve("turnweave-mcp"), { code: "MODULE_NOT_FOUND" });
+    assert.throws(() => installedRequire.resolve(companionName), { code: "MODULE_NOT_FOUND" });
     assert.throws(() => installedRequire.resolve("@modelcontextprotocol/sdk"), { code: "MODULE_NOT_FOUND" });
     assert.deepEqual(Object.keys(manifest.dependencies), ["koffi"]);
     const refused = spawnSync(process.execPath, [cli, "mcp", "--project", empty], {
@@ -175,6 +176,7 @@ try {
     assert.equal(refused.status, 1);
     assert.equal(refused.stdout, "");
     assert.match(refused.stderr, /MCP companion is not resolvable/);
+    assert.ok(refused.stderr.includes(companionName));
     assert.doesNotMatch(refused.stderr, /at file:|node:internal/);
     assert.equal(fs.existsSync(env.TURNWEAVE_HOME), false, "missing MCP must not initialize storage");
     assert.deepEqual(fs.readdirSync(empty), []);
@@ -243,7 +245,7 @@ try {
 
   const require = createRequire(path.join(installed, "package.json"));
   if (!coreOnly) {
-    const companion = createRequire(require.resolve("turnweave-mcp"));
+    const companion = createRequire(require.resolve(companionName));
     const { Client } = await import(pathToFileURL(companion.resolve("@modelcontextprotocol/sdk/client/index.js")));
     const { StdioClientTransport } = await import(pathToFileURL(companion.resolve("@modelcontextprotocol/sdk/client/stdio.js")));
     client = new Client({ name: "installed-package-acceptance", version: "1.0.0" });

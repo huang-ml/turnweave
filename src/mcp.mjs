@@ -9,8 +9,10 @@ import { adapterDescriptor } from "./adapter-contract.mjs";
 import { TurnweaveError } from "./util.mjs";
 import { directoryIdentity } from "./directory-identity.mjs";
 
-const packageName = "turnweave-mcp";
 const require = createRequire(import.meta.url);
+const manifest = require("../package.json");
+// A GitHub Packages installation resolves the companion in the same scope.
+const packageName = `${manifest.name}-mcp`;
 
 async function companion() {
   const explicit = process.env.TURNWEAVE_MCP_MODULE;
@@ -21,7 +23,7 @@ async function companion() {
   } else {
     try { entry = require.resolve(packageName); }
     catch (cause) {
-      throw new TurnweaveError("MCP companion is not resolvable from this Turnweave installation. Install turnweave-mcp alongside Turnweave with npm, or set TURNWEAVE_MCP_MODULE to its trusted absolute index.mjs path (including isolated package managers). No automatic installation was attempted.",
+      throw new TurnweaveError(`MCP companion is not resolvable from this Turnweave installation. Install ${packageName} alongside Turnweave with npm, or set TURNWEAVE_MCP_MODULE to its trusted absolute index.mjs path (including isolated package managers). No automatic installation was attempted.`,
         { code: "TURNWEAVE_MCP_UNAVAILABLE", cause });
     }
   }
@@ -48,7 +50,7 @@ export async function runMcp(projectDir, { allowContent = false } = {}) {
     return value;
   };
   const services = {
-    version: JSON.parse(fs.readFileSync(new URL("../package.json", import.meta.url), "utf8")).version,
+    version: manifest.version,
     status: read(() => projectStatus(root)),
     adapters: read(() => ({ adapters: AGENT_IDS.map((id) => adapterDescriptor(adapterFor(id))) })),
   };

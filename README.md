@@ -4,7 +4,16 @@
 
 **Continue a Claude Code task in Codex and bring the result back.** Each agent keeps its own session, plugins, credentials and permissions. Turnweave passes the conversation and decisions the next agent needs.
 
-Developer preview · Claude Code · Codex · Grok · Antigravity · OpenCode
+[1.0.0-beta.1](https://github.com/huang-ml/turnweave/releases/tag/v1.0.0-beta.1) · Claude Code · Codex · Grok · Antigravity · OpenCode
+
+## Install the beta
+
+Use Node.js 20 or later. For the optional MCP server, install `turnweave-mcp@1.0.0-beta.1` alongside the CLI.
+
+```bash
+npm install --global turnweave@1.0.0-beta.1
+turnweave --version
+```
 
 ## Run from source
 

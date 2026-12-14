@@ -43,7 +43,7 @@ ${cmd("eval --live codex [--json]")}Run opt-in synthetic live recall (provider u
 ${cont}--scenario decision tests final decisions, reasons and omitted context
 ${cont}--scenario summary measures an agent-written summary in a second fresh session
 ${cmd("release-check [--json]")}Check release gates; --ci verifies HEAD on GitHub
-${cmd("release-prepare")}Run acceptance gates and record commit/package-bound evidence
+${cmd("release-prepare [--beta]")}Run full or beta acceptance for this commit and package pair
 ${cmd("release-check --evidence")}Verify local acceptance without calling agents or GitHub
 ${cmd("artifact export <file>")}Export redacted context; --sign-key <pem> adds an Ed25519 signature
 ${cmd("artifact import <file>")}Verify; --verify-key <pem> requires trusted signing, --apply stages it

@@ -1,6 +1,6 @@
 {
   "name": "turnweave",
-  "version": "0.14.0-dev.0",
+  "version": "1.0.0-beta.1",
   "description": "Resume coding tasks across Claude Code, Codex, Grok, Antigravity and OpenCode.",
   "repository": {
     "type": "git",
@@ -36,7 +36,9 @@
     "test": "node --import ./test/setup.mjs --test test/*.test.mjs",
     "test:global": "node --import ./test/setup.mjs --test test/*.test.mjs",
     "test:package": "node test/integration/package-install.mjs",
+    "test:github-packages": "node test/integration/package-install.mjs --github-packages",
     "test:native": "node test/integration/claude-codex.mjs",
+    "build:beta": "node scripts/build-beta.mjs",
     "check": "node scripts/check.mjs",
     "eval": "node bin/turnweave.mjs eval --json",
     "prepublishOnly": "node bin/turnweave.mjs release-check --evidence --json"
@@ -59,7 +61,8 @@
     "developer-tools"
   ],
   "publishConfig": {
-    "access": "public"
+    "access": "public",
+    "tag": "beta"
   },
   "dependencies": {
     "koffi": "3.3.0"

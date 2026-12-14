@@ -1,92 +1,58 @@
 {
-  "version": "0.14.0-dev.0",
-  "baseTag": "v0.13.0",
-  "baseCommit": "374a48c216bfca010597dc55fab3bd79ec87fc7f",
+  "version": "1.0.0-beta.1",
+  "baseTag": "v0.14.0-dev.0",
+  "baseCommit": "66f68eb9281ea3e1dba75f41450b26c8712dcd4b",
   "entries": [
     {
-      "sha256": "4f6a866d07dac75a88e8c1c340d0c79a5ca907a26549e9381016d1f7ddadb424",
+      "sha256": "dc58c823a0b49c2ce84ed35567e1401f1e6ea63e496e85bd9ba5a734c8e61dd1",
       "files": [
         "package.json",
-        "bin/turnweave.mjs",
-        "plugin/.claude-plugin/plugin.json",
-        "src/storage.mjs"
-      ],
-      "rationale": "Introduces the Turnweave commands, plugin and isolated runtime paths."
-    },
-    {
-      "sha256": "d696e4c10982aedca1c76e435b292592e2d7aafe5e595afe4d60311acb93800c",
-      "files": [
-        "src/discover.mjs",
-        "src/cli/handoff.mjs",
-        "test/session-selection.test.mjs"
-      ],
-      "rationale": "Lists and validates project sessions and orders Codex candidates by modification time."
-    },
-    {
-      "sha256": "b2a706af82945534ffa1f70bc21cc82c1b0f0cf759d5f2c741a07431f1781ad4",
-      "files": [
-        "src/handoff.mjs",
-        "src/agents/claude.mjs",
-        "src/delta.mjs",
-        "src/transfer.mjs"
-      ],
-      "rationale": "Controls optional import, project memory and deduplication of imported turns."
-    },
-    {
-      "sha256": "215cca22410dbb3e0bea236fedf6f68be90fb8773179bb8e347c8d7fce2ab4c2",
-      "files": [
-        "src/cli.mjs",
-        "src/cli/lanes.mjs",
-        "README.md",
-        "docs/i18n/README.vi.md"
-      ],
-      "rationale": "Groups command handlers and provides translated usage guides."
-    },
-    {
-      "sha256": "62c90b12eae5ab6dd1a4b9db465dc0afe38ec79e4e70d7a0788f4ccf87963806",
-      "files": [
-        "packages/mcp/package.json",
         "package-lock.json",
-        "test/integration/package-install.mjs"
+        "packages/mcp/package.json",
+        "plugin/.claude-plugin/plugin.json",
+        ".claude-plugin/marketplace.json",
+        "README.md",
+        "docs/i18n/README.de.md",
+        "docs/i18n/README.es.md",
+        "docs/i18n/README.fr.md",
+        "docs/i18n/README.ja.md",
+        "docs/i18n/README.ko.md",
+        "docs/i18n/README.pt-BR.md",
+        "docs/i18n/README.tr.md",
+        "docs/i18n/README.vi.md",
+        "docs/i18n/README.zh-CN.md"
       ],
-      "rationale": "Updates companion dependencies and verifies clean installs."
+      "rationale": "The manifests and translated quick starts point to the same prerelease."
     },
     {
-      "sha256": "0cc0e7ac0b38df9e860888becf5027e0f624a7e7d31af454665464800861f3da",
+      "sha256": "04130d7dd892dedd8f3b7ca5126d275b44fd2b9c768e7d2e40d4823f0dd58853",
       "files": [
-        "src/discover.mjs",
-        "src/hooks.mjs",
-        "src/launcher/link.mjs",
-        "src/handoff/selection.mjs",
-        "test/session-selection.test.mjs",
-        "test/hooks.test.mjs",
-        "test/adopt-started.test.mjs"
+        "src/mcp.mjs",
+        "test/integration/package-install.mjs",
+        "test/integration/installed-package.mjs",
+        ".github/workflows/ci.yml"
       ],
-      "rationale": "Exercises project boundaries, stale lane pins and competing links under the state lock."
+      "rationale": "The CLI derives the companion name from the installed package and the install harness exercises both names over stdio."
     },
     {
-      "sha256": "7eb08bafc4ccc23a933d082f39872253e58e73d13011d205c5d4da2dc715a3c4",
+      "sha256": "15cf3bc001e1a7812e2b8efffe6f63f2f0c8cb5deca7c0ad84edde16744c8af4",
       "files": [
-        "src/handoff/plan.mjs",
-        "src/handoff/commit.mjs",
-        "src/state/schema.mjs",
-        "src/storage/registry.mjs",
-        "src/launcher/command.mjs",
-        "test/delta.test.mjs"
+        "scripts/build-beta.mjs",
+        "scripts/github-package.mjs",
+        ".github/workflows/github-packages.yml"
       ],
-      "rationale": "Shares delivery calculations across both paths and checks byte limits at the boundary."
+      "rationale": "The beta build verifies the accepted hashes and compares every packed file. The registry workflow checks both archive digests before publication."
     },
     {
-      "sha256": "0359ce4f54bad8371b5c73ddf04e05a1f8b89ba4be48fa2ff45db7088a9c7b0c",
+      "sha256": "f7e4200576c30255a06804b0b2cc70b5dece001f7b4a6196c7e4c1347a719946",
       "files": [
-        "src/agents/codex.mjs",
-        "test/config.test.mjs",
-        "scripts/check.mjs",
-        "test/check.test.mjs",
-        "test/integration/claude-codex.mjs",
+        "src/release-evidence.mjs",
+        "src/cli.mjs",
+        "src/cli/help.mjs",
+        "test/release-check.test.mjs",
         "docs/DEVELOPMENT.md"
       ],
-      "rationale": "Covers malformed configuration, syntax check exit codes and a synthetic conversation through the official import helper."
+      "rationale": "Beta preparation is opt-in and validates the version, dist-tag and exact check list. Standard releases retain the live checks."
     }
   ]
 }

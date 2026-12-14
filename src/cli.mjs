@@ -131,8 +131,8 @@ export async function main(argv) {
     }
 
     case "release-prepare": {
-      const report = prepareReleaseEvidence(path.resolve(path.dirname(fileURLToPath(import.meta.url)), ".."));
-      log(`${OK} Release acceptance recorded at ${report.file}. Valid for this candidate for 24 hours from preparation start.`);
+      const report = prepareReleaseEvidence(path.resolve(path.dirname(fileURLToPath(import.meta.url)), ".."), { beta: flags.has("--beta") });
+      log(`${OK} Release acceptance (${report.profile}) recorded at ${report.file}. Valid for this candidate for 24 hours from preparation start.`);
       return;
     }
 

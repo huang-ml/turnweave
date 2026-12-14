@@ -10,6 +10,9 @@ node bin/turnweave.mjs mcp --project /absolute/path/to/project
 ```
 
 A standalone installation needs the companion package alongside the core CLI.
+The npm CLI resolves `turnweave-mcp`. The GitHub Packages CLI resolves
+`@huang-ml/turnweave-mcp`. Install the [matching pair](./getting-started.md#install-a-beta)
+with the same version, registry and prefix.
 
 ## Metadata by default
 

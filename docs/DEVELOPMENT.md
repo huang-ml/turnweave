@@ -564,6 +564,38 @@ terminal and migration paths, and sharing/publication interruption scenarios.
 Aider model responses use a local fixture, not authenticated provider acceptance.
 Neither layer establishes network-filesystem or physical power-loss durability.
 
+## Beta distribution
+
+For a public beta, set both npm versions to the same `x.y.z-beta.N`, set
+`publishConfig.tag` to `beta` in both manifests and synchronize the plugin
+and marketplace versions. Keep the previous source tag and changelog evidence
+as described below. Wait for CI on the exact candidate commit.
+
+With the native test prerequisites above and GitHub CLI authentication,
+run the following from a clean checkout.
+
+```bash
+node bin/turnweave.mjs release-prepare --beta
+npm run build:beta
+```
+
+The beta profile checks the full local suite, syntax, context evaluation,
+clean npm installation, dependency audit, changelog attribution and GitHub CI.
+It also installs the scoped GitHub Packages pair and imports a synthetic
+conversation with the real Claude Code and Codex CLIs. It does not certify
+provider responses. The default release profile retains the five-agent live
+verification and live Codex evaluation. A beta receipt cannot authorize a
+stable package, an explicit `latest` tag or a different build.
+
+Check `SHA256SUMS` in the versioned output directory, create the GitHub
+prerelease at the accepted commit, and attach the ZIP, four tarballs and
+checksum file. Run the GitHub Packages workflow on that release tag with the
+two scoped SHA-256 digests. The workflow verifies both assets before writing
+to the registry. For npm, publish the companion first and then the CLI from
+their respective source directories using `npm publish --tag beta --access public`.
+Verify the registry integrity of each package against the accepted tarball.
+Use the full release checklist for stable publication.
+
 ## Release checklist
 
 1. Identify the previous release tag first: `git describe --tags --abbrev=0`.

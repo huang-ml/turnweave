@@ -6,7 +6,7 @@ import os from "node:os";
 import { fileURLToPath } from "node:url";
 import { execFileSync, spawnSync } from "node:child_process";
 import { releaseChecks, verifyReleaseCI } from "../src/release.mjs";
-import { prepareReleaseEvidence, verifyReleaseEvidence, releaseEvidencePath, RELEASE_GATES } from "../src/release-evidence.mjs";
+import { prepareReleaseEvidence, verifyReleaseEvidence, releaseEvidencePath, RELEASE_GATES, BETA_GATES } from "../src/release-evidence.mjs";
 import { verifyReport } from "../src/doctor.mjs";
 import { AGENT_IDS } from "../src/agents/index.mjs";
 import { parsePackResult } from "../src/npm-pack.mjs";
@@ -139,6 +139,51 @@ test("release evidence binds actual package bytes and commit, expires and reject
     } }), /changed during release preparation/);
     assert.equal(fs.existsSync(file), false);
   } finally { fs.rmSync(root, { recursive: true, force: true }); }
+});
+
+test("beta acceptance requires a matching tagged pair, scoped install and native import", t => {
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), "turnweave-beta-policy-"));
+  const originalTag = process.env.npm_config_tag;
+  t.after(() => {
+    if (originalTag === undefined) delete process.env.npm_config_tag;
+    else process.env.npm_config_tag = originalTag;
+    fs.rmSync(root, { recursive: true, force: true });
+  });
+  delete process.env.npm_config_tag;
+  const git = (...args) => execFileSync("git", args, { cwd: root, stdio: "pipe" });
+  const write = (name, version, tag) => {
+    const dir = name === "turnweave" ? root : path.join(root, "packages/mcp");
+    fs.mkdirSync(dir, { recursive: true });
+    fs.writeFileSync(path.join(dir, "package.json"), JSON.stringify({ name, version, publishConfig: { tag } }));
+  };
+  const executed = [];
+  const prepare = () => prepareReleaseEvidence(root, { beta: true, execute: (_, [gate]) => executed.push(gate) });
+  git("init", "-q");
+  write("turnweave", "1.0.0", "beta");
+  write("turnweave-mcp", "1.0.0", "beta");
+  assert.throws(prepare, /matching Turnweave beta/);
+  write("turnweave", "1.0.0-beta.1", "beta");
+  assert.throws(prepare, /matching Turnweave beta/);
+  write("turnweave-mcp", "1.0.0-beta.1", "latest");
+  assert.throws(prepare, /matching Turnweave beta/);
+  assert.deepEqual(executed, []);
+  write("turnweave-mcp", "1.0.0-beta.1", "beta");
+  git("add", ".");
+  git("-c", "user.name=Release Fixture", "-c", "user.email=fixture@example.invalid", "commit", "-qm", "fixture");
+  assert.equal(prepare().profile, "beta");
+  assert.deepEqual(executed, [...RELEASE_GATES.slice(0, 6).map(([name]) => name), "github-packages", "native-import"]);
+  assert.deepEqual(BETA_GATES.slice(0, 6), RELEASE_GATES.slice(0, 6));
+  assert.deepEqual(RELEASE_GATES.slice(-2).map(([name]) => name), ["agents", "live-context"]);
+  assert.equal(verifyReleaseEvidence(root).profile, "beta");
+  process.env.npm_config_tag = "latest";
+  assert.throws(() => verifyReleaseEvidence(root), /beta dist-tag/);
+  process.env.npm_config_tag = "beta";
+  const file = releaseEvidencePath(root);
+  const receipt = JSON.parse(fs.readFileSync(file, "utf8"));
+  fs.writeFileSync(file, JSON.stringify({ ...receipt, profile: "full" }));
+  assert.throws(() => verifyReleaseEvidence(root), /missing required gates/);
+  fs.writeFileSync(file, JSON.stringify({ ...receipt, gates: receipt.gates.slice(0, -1) }));
+  assert.throws(() => verifyReleaseEvidence(root), /missing required gates/);
 });
 
 test("future releases pass metadata gates without historical wording and mismatches fail", () => {

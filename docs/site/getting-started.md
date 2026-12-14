@@ -1,6 +1,28 @@
-> Run Turnweave from a checkout, review integrations and switch agents inside a project.
+> Install the CLI, review integrations and switch agents inside a project.
 
 # Getting started
+
+## Install a beta
+
+Use Node.js 20 or later. For the CLI alone, install `turnweave@1.0.0-beta.1`. To include [MCP](./mcp.md), install both packages in the same prefix.
+
+```bash
+npm install --global turnweave@1.0.0-beta.1 turnweave-mcp@1.0.0-beta.1
+turnweave --version
+turnweave doctor
+```
+
+You can also download the two unscoped tarballs and `SHA256SUMS` from [GitHub Releases](https://github.com/huang-ml/turnweave/releases). Compare the files' SHA-256 hashes with the corresponding entries and install from their directory.
+
+```bash
+npm install --global ./turnweave-1.0.0-beta.1.tgz ./turnweave-mcp-1.0.0-beta.1.tgz
+```
+
+For GitHub Packages, follow [GitHub's npm registry setup](https://docs.github.com/en/packages/working-with-a-github-packages-registry/working-with-the-npm-registry) for the `@huang-ml` scope. Use both scoped names together.
+
+```bash
+npm install --global @huang-ml/turnweave@1.0.0-beta.1 @huang-ml/turnweave-mcp@1.0.0-beta.1
+```
 
 ## Set up a checkout
 
@@ -17,7 +39,7 @@ turnweave doctor
 
 The PATH change lasts for this terminal and its children. In a new terminal, repeat the `export` from the checkout. You can also run the absolute path to `scripts/turnweave`. The wrapper puts its directory on PATH for child agents so their hooks find the same checkout.
 
-For a system-wide command, run `npm link` at the checkout root. This also creates a Windows command shim with npm. Check `turnweave --version` before installing hooks. This development version runs from source.
+For a system-wide command, run `npm link` at the checkout root. This also creates a Windows command shim with npm. Check `turnweave --version` before installing hooks.
 
 ## Review integrations
 

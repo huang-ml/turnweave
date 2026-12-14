@@ -1,0 +1,74 @@
+name: Publish beta to GitHub Packages
+
+on:
+  workflow_dispatch:
+    inputs:
+      cli_sha256:
+        description: SHA-256 of the reviewed scoped CLI tarball
+        required: true
+        type: string
+      mcp_sha256:
+        description: SHA-256 of the reviewed scoped MCP tarball
+        required: true
+        type: string
+
+permissions:
+  contents: read
+  packages: write
+
+concurrency: github-packages-${{ github.ref }}
+
+jobs:
+  publish:
+    if: github.ref_type == 'tag' && github.repository == 'huang-ml/turnweave'
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/setup-node@v5
+        with:
+          node-version: '24'
+          package-manager-cache: false
+          registry-url: https://npm.pkg.github.com
+          scope: '@huang-ml'
+      - name: Verify both assets from the published beta release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          CLI_SHA: ${{ inputs.cli_sha256 }}
+          MCP_SHA: ${{ inputs.mcp_sha256 }}
+        run: |
+          set -euo pipefail
+          [[ "$GITHUB_REF_NAME" =~ ^v[0-9]+\.[0-9]+\.[0-9]+-beta\.[0-9]+$ ]]
+          version="${GITHUB_REF_NAME#v}"
+          gh release view "$GITHUB_REF_NAME" -R "$GITHUB_REPOSITORY" --json isDraft,isPrerelease --jq '.isPrerelease and (.isDraft | not)' | grep -qx true
+          for pkg in turnweave turnweave-mcp; do
+            archive="huang-ml-$pkg-$version.tgz"
+            expected="$CLI_SHA"
+            if [[ "$pkg" == turnweave-mcp ]]; then expected="$MCP_SHA"; fi
+            [[ "$expected" =~ ^[0-9a-f]{64}$ ]]
+            gh release download "$GITHUB_REF_NAME" -R "$GITHUB_REPOSITORY" --pattern "$archive"
+            printf '%s  %s\n' "$expected" "$archive" | sha256sum --check --strict
+            tar -xOf "$archive" package/package.json | jq -e --arg name "@huang-ml/$pkg" --arg version "$version" '
+              .name == $name and .version == $version and .publishConfig.registry == "https://npm.pkg.github.com"'
+          done
+      - name: Publish and verify registry integrity
+        env:
+          NODE_AUTH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          version="${GITHUB_REF_NAME#v}"
+          registry=https://npm.pkg.github.com
+          for pkg in turnweave-mcp turnweave; do
+            archive="huang-ml-$pkg-$version.tgz"
+            spec="@huang-ml/$pkg@$version"
+            expected="sha512-$(openssl dgst -sha512 -binary "$archive" | openssl base64 -A)"
+            if ! npm view "$spec" dist.integrity --registry="$registry" --prefer-online >/dev/null 2>&1; then
+              npm publish "./$archive" --registry="$registry" --tag beta
+            fi
+            for delay in 1 3 8 15; do
+              actual=$(npm view "$spec" dist.integrity --registry="$registry" --prefer-online || true)
+              if [[ "$actual" == "$expected" ]]; then break; fi
+              sleep "$delay"
+            done
+            [[ "$actual" == "$expected" ]]
+            echo "Verified $spec"
+          done
