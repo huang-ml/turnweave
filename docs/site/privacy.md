@@ -4,6 +4,12 @@
 
 Turnweave runs locally without telemetry or a required hosted service. Each agent uses its configured account and provider. Any context delivered to that agent can become part of a model request.
 
+## Project snapshots and native history
+
+A first Claude-to-Codex native import may store tool calls and results from the transcript, including outdated file contents. The dry run estimates Turnweave text only. Use `--no-import` before the first switch to avoid copying that history. The text may still refer to the original transcript. Existing imported conversations are unchanged.
+
+Project instructions, memory and skill text are opt-in. Names, sizes and hashes of selected references are kept with the most recent handoff on the lane. The snapshot itself is part of the full checkpoint. The optional `--show-content` prints selected text to the terminal. Review it outside shared logs.
+
 ## Local records
 
 The [runtime store](./storage.md) lives outside the project by default. It holds native session references, progress markers, recovery journals, launch options and pending handoffs. Native history remains in each agent's own storage.

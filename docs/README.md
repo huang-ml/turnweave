@@ -5,6 +5,7 @@ Start with the [quick start](../README.md) or [hướng dẫn tiếng Việt](i1
 | I want to… | Read |
 | --- | --- |
 | Set up the CLI and hooks | [Requirements](site/requirements.md) · [Installation](site/getting-started.md) · [Health checks](site/health-checks.md) |
+| Review project instructions and compare skills | [Project context](site/project-context.md) |
 | Continue a specific session or recover after a quota limit | [Handoffs](site/handoffs.md) · [Troubleshooting](site/troubleshooting.md) |
 | Keep two tasks separate | [Lanes and worktrees](site/lanes.md) |
 | Find a decision or see what changed | [Status, search and watch](site/observing.md) |

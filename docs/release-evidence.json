@@ -1,17 +1,65 @@
 {
-  "version": "1.0.0-beta.1",
-  "baseTag": "v0.14.0-dev.0",
-  "baseCommit": "66f68eb9281ea3e1dba75f41450b26c8712dcd4b",
+  "version": "1.0.0",
+  "baseTag": "v1.0.0-beta.1",
+  "baseCommit": "255e286242176e5ec476fbbc36d9591bb717ad95",
   "entries": [
     {
-      "sha256": "dc58c823a0b49c2ce84ed35567e1401f1e6ea63e496e85bd9ba5a734c8e61dd1",
+      "sha256": "2df145d24d3cf2c988140251d08774c8643447304e42583ec7bd20405d7ade8c",
       "files": [
+        "src/context/files.mjs",
+        "src/context/index.mjs",
+        "src/context/compatibility.mjs",
+        "src/context/instructions.mjs",
+        "src/cli/context.mjs",
+        "src/handoff/commit.mjs",
+        "src/delta.mjs",
+        "test/context.test.mjs"
+      ],
+      "rationale": "The snapshot is selected per route, matched by scope, compared by digest and budgeted independently from conversation history."
+    },
+    {
+      "sha256": "897a83b7f19fd0a865a88029c46029d87d42e26d35c2d573f2e4b01bfe5a7417",
+      "files": [
+        "src/context/memory.mjs",
+        "src/agents/claude.mjs",
+        "src/handoff/selection.mjs",
+        "test/session-selection.test.mjs",
+        "test/context.test.mjs"
+      ],
+      "rationale": "The memory reader selects the shared repository or trusted configured directory and bounds startup snapshots with explicit additional notes."
+    },
+    {
+      "sha256": "9ada7793ae0cb872080f213b22ca9a3992bcc7e531f1f7dd346401e95a550da5",
+      "files": [
+        "src/handoff.mjs",
+        "test/integration/claude-codex.mjs",
+        "docs/site/privacy.md",
+        "docs/ARCHITECTURE.md"
+      ],
+      "rationale": "The real helper fixture distinguishes current project text from tool output recorded before a file changed."
+    },
+    {
+      "sha256": "c30a66ae475d5da4d0d218ff8fc2c3730f786aabebb1aef1cf1bc0b6fa0b6889",
+      "files": [
+        "src/release-evidence.mjs",
+        "scripts/build-release.mjs",
+        "test/release-check.test.mjs",
+        ".github/workflows/ci.yml",
+        ".github/workflows/github-packages.yml",
         "package.json",
-        "package-lock.json",
         "packages/mcp/package.json",
         "plugin/.claude-plugin/plugin.json",
-        ".claude-plugin/marketplace.json",
+        ".claude-plugin/marketplace.json"
+      ],
+      "rationale": "The stable profile verifies both release channels, the package pair, native import and the live gates. Temporary packing is independent of the publish dry-run flag."
+    },
+    {
+      "sha256": "5f9255d1cade38713cc974c8ff6bef121620ff399dd4f76fe86fdbe4ef1e442f",
+      "files": [
         "README.md",
+        "docs/site/project-context.md",
+        "docs/site/handoffs.md",
+        "docs/DEVELOPMENT.md",
         "docs/i18n/README.de.md",
         "docs/i18n/README.es.md",
         "docs/i18n/README.fr.md",
@@ -22,37 +70,7 @@
         "docs/i18n/README.vi.md",
         "docs/i18n/README.zh-CN.md"
       ],
-      "rationale": "The manifests and translated quick starts point to the same prerelease."
-    },
-    {
-      "sha256": "04130d7dd892dedd8f3b7ca5126d275b44fd2b9c768e7d2e40d4823f0dd58853",
-      "files": [
-        "src/mcp.mjs",
-        "test/integration/package-install.mjs",
-        "test/integration/installed-package.mjs",
-        ".github/workflows/ci.yml"
-      ],
-      "rationale": "The CLI derives the companion name from the installed package and the install harness exercises both names over stdio."
-    },
-    {
-      "sha256": "15cf3bc001e1a7812e2b8efffe6f63f2f0c8cb5deca7c0ad84edde16744c8af4",
-      "files": [
-        "scripts/build-beta.mjs",
-        "scripts/github-package.mjs",
-        ".github/workflows/github-packages.yml"
-      ],
-      "rationale": "The beta build verifies the accepted hashes and compares every packed file. The registry workflow checks both archive digests before publication."
-    },
-    {
-      "sha256": "f7e4200576c30255a06804b0b2cc70b5dece001f7b4a6196c7e4c1347a719946",
-      "files": [
-        "src/release-evidence.mjs",
-        "src/cli.mjs",
-        "src/cli/help.mjs",
-        "test/release-check.test.mjs",
-        "docs/DEVELOPMENT.md"
-      ],
-      "rationale": "Beta preparation is opt-in and validates the version, dist-tag and exact check list. Standard releases retain the live checks."
+      "rationale": "Installation instructions and project context examples appear in all ten quick starts."
     }
   ]
 }

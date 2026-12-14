@@ -29,6 +29,7 @@ scripts/turnweave     source checkout launcher for POSIX shells
 scripts/check.mjs     recursive JavaScript syntax checks for development and CI
 src/
   cli.mjs             command routing and stable CLI exports
+  context/            project files, matching rules, memory and skill compatibility
   cli/                command parsing, help and output by topic
     handoff.mjs       session listing and handoff options
     launch.mjs        resume selection and launcher arguments
@@ -71,7 +72,7 @@ can share them. Keep command examples synchronized across the READMEs.
 `node --test test/docs.test.mjs` checks the links, examples and command coverage.
 Use `node scripts/publish-docs.mjs --dry-run` for a local reference preview.
 
-Turnweave uses Node ESM. Core's only runtime dependency is Koffi. The optional
+Turnweave uses Node ESM. Core uses Koffi for locking and loads YAML, picomatch, smol-toml and jsonc-parser for project context. The optional
 `packages/mcp` companion owns the official MCP SDK and Zod.
 The optional MCP companion and development dependencies pin the SDK-compatible
 `@hono/node-server` 2.x release and require Node 20 or later. The CLI ships
@@ -595,6 +596,10 @@ to the registry. For npm, publish the companion first and then the CLI from
 their respective source directories using `npm publish --tag beta --access public`.
 Verify the registry integrity of each package against the accepted tarball.
 Use the full release checklist for stable publication.
+
+## Stable distribution
+
+Use matching stable versions for both packages and manifests with the `latest` npm tag. Run `node bin/turnweave.mjs release-prepare` from a clean, committed checkout after the full CI run. This includes the package pair, scoped builds, official native import, five-agent live checks and live Codex recall. Run `npm run build:release`, verify `SHA256SUMS`, and publish the accepted tag as a stable GitHub release. The manual GitHub Packages job requires matching release status, registry, version, distribution tag and SHA-256 values. Publish MCP before core and verify both registry hashes and a clean unversioned install.
 
 ## Release checklist
 

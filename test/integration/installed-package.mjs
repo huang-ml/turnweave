@@ -166,10 +166,20 @@ try {
   assert.equal(JSON.parse(run(empty, ["adapters", "--json"])).adapters.length, 5, "candidates never load implicitly");
   assert.equal(fs.existsSync(env.TURNWEAVE_HOME), false, "loading descriptors must not initialize storage");
   assert.deepEqual(fs.readdirSync(empty), []);
+  const ctx = fs.mkdtempSync(path.join(root, "context-"));
+  fs.mkdirSync(path.join(ctx, ".claude/rules"), { recursive: true });
+  fs.mkdirSync(path.join(ctx, ".codex"));
+  fs.writeFileSync(path.join(ctx, ".claude/rules/test.md"), "---\npaths: ['src/*.js']\n---\nSCOPED_RULE");
+  fs.writeFileSync(path.join(ctx, ".mcp.json"), '{"mcpServers":{"test":{}}}');
+  fs.writeFileSync(path.join(ctx, ".codex/config.toml"), '[mcp_servers.test]\ncommand="example"');
+  const contextReport = JSON.parse(run(ctx, ["context", "diff", "claude", "codex", "--path", "src/test.js", "--json"]));
+  assert.deepEqual(contextReport.compatibility.commonMcp, ["test"]);
+  assert.equal(contextReport.files[0].path, ".claude/rules/test.md");
+  assert.equal(fs.existsSync(env.TURNWEAVE_HOME), false);
   if (coreOnly) {
     assert.throws(() => installedRequire.resolve(companionName), { code: "MODULE_NOT_FOUND" });
     assert.throws(() => installedRequire.resolve("@modelcontextprotocol/sdk"), { code: "MODULE_NOT_FOUND" });
-    assert.deepEqual(Object.keys(manifest.dependencies), ["koffi"]);
+    assert.deepEqual(Object.keys(manifest.dependencies).sort(), ["jsonc-parser", "koffi", "picomatch", "smol-toml", "yaml"]);
     const refused = spawnSync(process.execPath, [cli, "mcp", "--project", empty], {
       env, encoding: "utf8", timeout: 15000,
     });

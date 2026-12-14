@@ -4,14 +4,14 @@
 
 **Claude Code’da başladığınız işi Codex’te sürdürün ve sonucu Claude’a geri taşıyın.** Her ajan kendi oturumunu, eklentilerini, kimlik bilgilerini ve izinlerini korur. Turnweave bir sonraki ajanın ihtiyaç duyduğu konuşmaları ve kararları aktarır.
 
-[1.0.0-beta.1](https://github.com/huang-ml/turnweave/releases/tag/v1.0.0-beta.1) · Claude Code · Codex · Grok · Antigravity · OpenCode
+[1.0.0](https://github.com/huang-ml/turnweave/releases/tag/v1.0.0) · Claude Code · Codex · Grok · Antigravity · OpenCode
 
-## Beta sürümünü kurma
+## Kurulum
 
-Node.js 20 veya daha yeni bir sürüm kullanın. İsteğe bağlı MCP sunucusu için CLI ile birlikte `turnweave-mcp@1.0.0-beta.1` paketini kurun.
+Node.js 20 veya daha yeni bir sürüm kullanın. İsteğe bağlı MCP sunucusu için CLI ile birlikte `turnweave-mcp@1.0.0` paketini kurun.
 
 ```bash
-npm install --global turnweave@1.0.0-beta.1
+npm install --global turnweave@1.0.0
 turnweave --version
 ```
 
@@ -50,6 +50,15 @@ turnweave handoff codex --from claude --session "$session_id" --no-import && tur
 
 - **`--no-import`** Codex’i sınırlı uzunlukta bir istemle başlatır ve çıkarılan tam metnin yolunu verir. İlk geçişte OpenAI’ın resmî içe aktarma eklentisini kullanmak için bu seçeneği iki komuttan da kaldırın.
 - **`--include-memory`** Claude projesinin `MEMORY.md` dosyasını yalnızca bu aktarıma ekler. Önce dosyayı inceleyin. İçerik işlem argümanlarında, yerel kontrol noktalarında ve alıcı ajanın sağlayıcısına gönderilen isteklerde görünebilir.
+
+## [Proje talimatları](../site/project-context.md)
+
+Geçişten önce dosyaları inceleyin. Talimatları ve eşleşen kuralları eklemek için `--include-project` ile `--from claude` kullanın. Her dosya için `--path` seçeneğini tekrarlayın. İlk yerel içe aktarma eski araç çıktılarını içerebilir. Yalnızca metin aktarmak için `--no-import` kullanın.
+
+```bash
+turnweave context scan claude
+turnweave context diff claude codex --path src/main.ts
+```
 
 ## Ajan içinden geçiş yapma
 

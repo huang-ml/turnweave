@@ -4,14 +4,14 @@
 
 **Continue a Claude Code task in Codex and bring the result back.** Each agent keeps its own session, plugins, credentials and permissions. Turnweave passes the conversation and decisions the next agent needs.
 
-[1.0.0-beta.1](https://github.com/huang-ml/turnweave/releases/tag/v1.0.0-beta.1) · Claude Code · Codex · Grok · Antigravity · OpenCode
+[1.0.0](https://github.com/huang-ml/turnweave/releases/tag/v1.0.0) · Claude Code · Codex · Grok · Antigravity · OpenCode
 
-## Install the beta
+## Install
 
-Use Node.js 20 or later. For the optional MCP server, install `turnweave-mcp@1.0.0-beta.1` alongside the CLI.
+Use Node.js 20 or later. For the optional MCP server, install `turnweave-mcp@1.0.0` alongside the CLI.
 
 ```bash
-npm install --global turnweave@1.0.0-beta.1
+npm install --global turnweave@1.0.0
 turnweave --version
 ```
 
@@ -49,7 +49,16 @@ turnweave handoff codex --from claude --session "$session_id" --no-import && tur
 ```
 
 - **`--no-import`** starts Codex with a limited prompt and a path to the full extracted text. Omit it from both commands to use the official OpenAI import plugin on the first switch.
-- **`--include-memory`** optionally adds the Claude project's `MEMORY.md` for this handoff only. Review it first. Its contents can appear in process arguments, local checkpoints and requests to the receiving provider.
+- **`--include-memory`** adds up to 200 lines or 25 KiB of Claude’s project `MEMORY.md` for this handoff. Use `--full-memory` for the full index. Review it first. Its contents can appear in process arguments, local checkpoints and requests to the receiving provider.
+
+## [Project instructions](docs/site/project-context.md)
+
+Review the project files before switching. Use `--include-project` with `--from claude` to add the selected instructions and matching rules. Repeat `--path` for other files. A first native import may copy historical tool results. Use `--no-import` for a text handoff.
+
+```bash
+turnweave context scan claude
+turnweave context diff claude codex --path src/main.ts
+```
 
 ## Switch inside an agent
 

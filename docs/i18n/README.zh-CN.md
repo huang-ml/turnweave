@@ -4,14 +4,14 @@
 
 **在 Codex 中接着做 Claude Code 的任务，再把结果带回 Claude。** 每个智能体都有独立的会话、插件、凭据和权限。Turnweave 会传递下一个智能体需要的对话内容和决策。
 
-[1.0.0-beta.1](https://github.com/huang-ml/turnweave/releases/tag/v1.0.0-beta.1) · Claude Code · Codex · Grok · Antigravity · OpenCode
+[1.0.0](https://github.com/huang-ml/turnweave/releases/tag/v1.0.0) · Claude Code · Codex · Grok · Antigravity · OpenCode
 
-## 安装测试版
+## 安装
 
-使用 Node.js 20 或更高版本。如需 MCP 服务器，请在安装 CLI 时一并安装 `turnweave-mcp@1.0.0-beta.1`。
+使用 Node.js 20 或更高版本。如需 MCP 服务器，请在安装 CLI 时一并安装 `turnweave-mcp@1.0.0`。
 
 ```bash
-npm install --global turnweave@1.0.0-beta.1
+npm install --global turnweave@1.0.0
 turnweave --version
 ```
 
@@ -50,6 +50,15 @@ turnweave handoff codex --from claude --session "$session_id" --no-import && tur
 
 - **`--no-import`** 用一段有长度限制的提示词启动 Codex，并提供完整提取文本的路径。若希望首次切换时使用 OpenAI 官方导入插件，请从两条命令中都去掉此选项。
 - **`--include-memory`** 仅在本次交接中附上 Claude 项目的 `MEMORY.md`。请先检查文件，内容可能出现在进程参数、本地检查点和发给接收方模型服务商的请求中。
+
+## [项目说明](../site/project-context.md)
+
+先检查项目文件。搭配使用 `--include-project` 和 `--from claude` 可传递项目说明与匹配的规则。可重复使用 `--path`。首次原生导入可能包含历史工具输出。仅传递文本时请使用 `--no-import`。
+
+```bash
+turnweave context scan claude
+turnweave context diff claude codex --path src/main.ts
+```
 
 ## 在智能体内切换
 

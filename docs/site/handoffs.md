@@ -52,9 +52,13 @@ A handoff stays on the lane selected at the start, even when a second terminal s
 
 `--from` can recover work from an agent that hit a quota limit or crashed. For an unlinked session, `--adopt` accepts a discovered candidate. Use `--session` when you know the specific ID. The two options are mutually exclusive.
 
+## Review project guidance
+
+Use [project context](./project-context.md) to inspect instructions, review scoped rules, compare skills and MCP server names, or attach selected Markdown. Native imports may include old file contents returned by tools. Use `--no-import` for text-only preparation before the first switch.
+
 ## Include project memory
 
-Add `--include-memory` to both the preview and handoff with `--from claude`. Only the current project's `memory/MEMORY.md` under the Claude project directory is read. The reader respects `CLAUDE_CONFIG_DIR` and rejects missing, linked or empty files. Referenced notes and global memory stay separate. Repeat the flag for a later snapshot.
+Add `--include-memory` to both the preview and handoff with `--from claude`. The first 200 lines or 25 KiB of the project index are included by default. Add `--full-memory` for the whole index or repeat `--memory-note NAME.md` to include individual notes. The reader respects `CLAUDE_CONFIG_DIR` and rejects missing, linked or empty files. Linked notes are never followed automatically. Repeat the flag for a later snapshot.
 
 Review the file first. Its contents may appear in process arguments, local checkpoints and model requests. A long snapshot may only fit in the full checkpoint. See [privacy and retention](./privacy.md).
 

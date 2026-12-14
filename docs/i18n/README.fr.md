@@ -4,14 +4,14 @@
 
 **Poursuivez dans Codex une tâche commencée avec Claude Code, puis rapportez le résultat dans Claude.** Chaque agent conserve sa session, ses extensions, ses identifiants et ses permissions. Turnweave transmet la conversation et les décisions utiles à l’agent suivant.
 
-[1.0.0-beta.1](https://github.com/huang-ml/turnweave/releases/tag/v1.0.0-beta.1) · Claude Code · Codex · Grok · Antigravity · OpenCode
+[1.0.0](https://github.com/huang-ml/turnweave/releases/tag/v1.0.0) · Claude Code · Codex · Grok · Antigravity · OpenCode
 
-## Installer la bêta
+## Installation
 
-Utilisez Node.js 20 ou une version ultérieure. Pour utiliser le serveur MCP facultatif, installez `turnweave-mcp@1.0.0-beta.1` en plus de la CLI.
+Utilisez Node.js 20 ou une version ultérieure. Pour utiliser le serveur MCP facultatif, installez `turnweave-mcp@1.0.0` en plus de la CLI.
 
 ```bash
-npm install --global turnweave@1.0.0-beta.1
+npm install --global turnweave@1.0.0
 turnweave --version
 ```
 
@@ -50,6 +50,15 @@ turnweave handoff codex --from claude --session "$session_id" --no-import && tur
 
 - **`--no-import`** lance Codex avec un message de taille limitée et le chemin du texte intégral extrait. Retirez cette option des deux commandes pour utiliser l’extension d’importation officielle d’OpenAI lors du premier transfert.
 - **`--include-memory`** ajoute le fichier `MEMORY.md` du projet Claude à ce transfert uniquement. Relisez-le au préalable. Son contenu peut apparaître dans les arguments du processus, les points de contrôle locaux et les requêtes adressées au fournisseur de l’agent destinataire.
+
+## [Consignes du projet](../site/project-context.md)
+
+Vérifiez les fichiers avant de changer d’agent. Combinez `--include-project` et `--from claude` pour ajouter les consignes et règles applicables. Répétez `--path` pour chaque fichier. Le premier import natif peut inclure d’anciens résultats d’outils. Utilisez `--no-import` pour transmettre uniquement le texte.
+
+```bash
+turnweave context scan claude
+turnweave context diff claude codex --path src/main.ts
+```
 
 ## Changer d’agent en cours de session
 

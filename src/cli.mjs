@@ -1,3 +1,4 @@
+import { contextCommand } from "./cli/context.mjs";
 import { runDoctor, runVerify } from "./doctor.mjs";
 import { runHook } from "./hooks.mjs";
 import { runEvaluation } from "./eval.mjs";
@@ -95,6 +96,8 @@ export async function main(argv) {
       process.exitCode = await runVerify(projectDir, { json: flags.has("--json"), all: flags.has("--all") });
       return;
 
+    case "context":
+      return contextCommand(projectDir, argv.slice(1));
     case "project":
       return projectCommand(projectDir, argv.slice(1));
     case "storage":

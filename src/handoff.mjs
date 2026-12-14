@@ -1,4 +1,5 @@
 // Coordinate native import, planning, and publication for every handoff route.
+import { contextLines } from "./context/index.mjs";
 import { defaultState, ensureState, loadState, agentSlot, STATE_VERSION, DEFAULT_LANE } from "./state.mjs";
 import { adapterFor, AGENT_IDS } from "./agents/index.mjs";
 import { withProjectOperation } from "./storage.mjs";
@@ -14,6 +15,8 @@ import { planHandoff } from "./handoff/plan.mjs";
 import { commitHandoff } from "./handoff/commit.mjs";
 
 export { auditErrorsByAgent } from "./handoff/sources.mjs";
+
+const IMPORT_WARNING = "The official plugin may copy tool inputs, outputs and outdated file contents into Codex history. The preview covers the Turnweave text only. Use --no-import for a text handoff.";
 
 function underLauncher() {
   return process.env.TURNWEAVE_LAUNCHER === "1";
@@ -44,13 +47,13 @@ function kb(bytes) {
  * official Claude→Codex import and checkpoint creation are not performed.
  */
 export function previewHandoff(projectDir, target, {
-  summary = "", decisions = "", next: nextNotes = "", from = null, session = null, adopt = false, noImport = false, includeMemory = false,
+  summary = "", decisions = "", next: nextNotes = "", from = null, session = null, adopt = false, noImport = false, includeMemory = false, ...options
 } = {}) {
   const targetAdapter = adapterFor(target);
   if (!targetAdapter) throw new TurnweaveError(`Unknown agent '${target}'. Known: ${AGENT_IDS.join(", ")}.`);
   checkSummaryFits(summary);
   const lane = assertHandoffWorkspace(projectDir);
-  const { selected, memory } = sourceOptions(projectDir, target, { from, session, adopt, noImport, includeMemory });
+  const { selected, context } = sourceOptions(projectDir, target, { from, session, adopt, noImport, includeMemory, ...options });
   const s = loadState(projectDir, { readOnly: true }) ?? defaultState(projectDir);
   pinHandoffLane(s, lane);
   const sourceId = from ?? detectSource(projectDir, s, target);
@@ -59,20 +62,22 @@ export function previewHandoff(projectDir, target, {
   const adopted = ensureSourceLinked(projectDir, s, sourceId, adopt, [], selected, true);
   const targetSlot = agentSlot(s, target);
   const firstClaudeImport = sourceId === "claude" && target === "codex" && !targetSlot.id;
-  const { sections, delta, via, messageCount, deltaRel, fullRel, auditRel } = planHandoff(projectDir, s, {
-    sourceId, target, adopted, importing: false, memory, requireSource: selected || noImport,
+  const { sections, inline, delta, via, messageCount, deltaRel, fullRel, auditRel } = planHandoff(projectDir, s, {
+    sourceId, target, adopted, importing: false, context, requireSource: selected || noImport,
     summary, decisions, nextNotes, now: nowIso(),
   });
   return [
     `${OK} Dry run: would prepare ${sourceAdapter.displayName}→${targetAdapter.displayName} context delta.`,
-    ...(memory ? ["  The prompt and local checkpoint may contain Claude’s project MEMORY.md."] : []),
+    ...(context?.memory ? ["  The prompt and local checkpoint may contain Claude’s project MEMORY.md."] : []),
     ...(firstClaudeImport ? [noImport
       ? "  A fresh Codex session would receive the conversation through Turnweave prompt and checkpoint."
-      : "  The official plugin would import Claude history. The estimate below includes that history before import."] : []),
+      : "  The official plugin would import Claude history. The estimate below includes that history before import. " + IMPORT_WARNING] : []),
     `  Road: ${via} (${kb(via === "hook" ? HOOK_DELTA_BYTES : PROMPT_DELTA_BYTES)} limit), estimated delta ${kb(Buffer.byteLength(delta))} (${Buffer.byteLength(delta)} bytes).`,
     `  Content: ${messageCount} conversation message(s), ${sections.work.length} work item(s), ${sections.decisions.length} decision note(s), ${sections.next.length} next note(s).`,
+    ...contextLines(context, inline),
     ...sections.warnings.map(warning => `  Source limitation: ${warning}`),
     `  Files: ${deltaRel}, ${fullRel}${auditRel ? `, ${auditRel}` : ""}.`,
+    ...(options.showContent ? ["  Turnweave text preview", delta] : []),
     "  No state, checkpoint, pending marker, prune, or vendor session/import was changed.",
     `  Run without --dry-run to create the handoff for ${targetAdapter.displayName}.`,
   ].join("\n");
@@ -172,6 +177,7 @@ export function handoff(
     dryRun = false,
     transfer = transferClaudeSession,
     checkTarget = preflight,
+    ...options
   } = {}
 ) {
   const targetAdapter = adapterFor(target);
@@ -179,19 +185,20 @@ export function handoff(
   debugLog("handoff.start", { target, source: from, operation: "prepare handoff" });
 
   if (dryRun) return previewHandoff(projectDir, target, {
-    summary, decisions, next: nextNotes, from, session, adopt, noImport, includeMemory,
+    summary, decisions, next: nextNotes, from, session, adopt, noImport, includeMemory, ...options,
   });
+  if (options.showContent) throw new TurnweaveError("Use --show-content only with --dry-run.");
 
   // Reject oversized notes before an official import can create a thread.
   checkSummaryFits(summary);
   const lane = assertHandoffWorkspace(projectDir);
-  const { selected, memory } = sourceOptions(projectDir, target, { from, session, adopt, noImport, includeMemory });
+  const { selected, context } = sourceOptions(projectDir, target, { from, session, adopt, noImport, includeMemory, ...options });
   return withProjectOperation(projectDir, "handoff", () => handoffOwned(projectDir, target, {
-    summary, decisions, nextNotes, adopt, from, transfer, checkTarget, targetAdapter, selected, noImport, memory, lane,
+    summary, decisions, nextNotes, adopt, from, transfer, checkTarget, targetAdapter, selected, noImport, context, lane,
   }));
 }
 
-function handoffOwned(projectDir, target, { summary, decisions, nextNotes, adopt, from, transfer, checkTarget, targetAdapter, selected, noImport, memory, lane }) {
+function handoffOwned(projectDir, target, { summary, decisions, nextNotes, adopt, from, transfer, checkTarget, targetAdapter, selected, noImport, context, lane }) {
   const s = ensureState(projectDir);
   pinHandoffLane(s, lane);
   const originalLane = structuredClone(s.lanes[lane]);
@@ -213,6 +220,7 @@ function handoffOwned(projectDir, target, { summary, decisions, nextNotes, adopt
   const firstClaudeSwitch = !targetSlot.id && sourceId === "claude" && target === "codex";
   const importing = firstClaudeSwitch && !noImport;
   if (importing) {
+    if (transfer === transferClaudeSession) process.stderr.write(IMPORT_WARNING + "\n");
     const sourceMark = sourceAdapter.currentMark(sourceAdapter.hydrate(projectDir, sourceSlot));
     if (transfer === transferClaudeSession) preflightOfficialImport();
     const res = transfer(sourceSlot.transcriptPath);
@@ -234,12 +242,13 @@ function handoffOwned(projectDir, target, { summary, decisions, nextNotes, adopt
   }
 
   const plan = planHandoff(projectDir, s, {
-    sourceId, target, adopted, importing, memory, requireSource: !importing && (selected || noImport),
+    sourceId, target, adopted, importing, context, requireSource: !importing && (selected || noImport),
     summary, decisions, nextNotes, now,
   });
   const previousInjection = commitHandoff(projectDir, s, plan, { sourceId, target, now, originalLane, lines });
   const { delta, sections, messageCount, otherSources: others } = plan;
-  if (memory) lines.push(`${OK} Included Claude's project MEMORY.md in this handoff.`);
+  lines.push(...contextLines(context, plan.inline));
+  if (context?.memory) lines.push(`${OK} Included Claude's project MEMORY.md in this handoff.`);
 
   if (previousInjection) {
     const dropped = supersedePending(projectDir, previousInjection);

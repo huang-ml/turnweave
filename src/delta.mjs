@@ -361,6 +361,7 @@ export function planDelta(sections, budget) {
     const newest = st.messages[st.messages.length - 1];
     return {
       label: st.label,
+      reference: st.reference,
       candidates: st.messages.length,
       kept,
       omitted: st.messages.length - kept.length,
@@ -385,7 +386,7 @@ export function planDelta(sections, budget) {
  * arrives empty.
  */
 function allocate(streams, room) {
-  const need = streams.map((st) => st.messages.reduce((n, m) => n + messageCost(m, st.label), 0));
+  const need = streams.map((st) => Math.min(st.limit ?? Infinity, st.messages.reduce((n, m) => n + messageCost(m, st.label), 0)));
   const shares = new Array(streams.length).fill(0);
   let remaining = room;
   let left = streams.length;
@@ -432,7 +433,12 @@ function fillNewestFirst(st, share) {
   let used = 0;
   for (let i = st.messages.length - 1; i >= 0; i--) {
     const cost = messageCost(st.messages[i], st.label);
-    if (used + cost > share) break;
+    if (used + cost > share) {
+      // References are independent files. Keep smaller scoped files even
+      // when another file is too long. Conversation tails stay contiguous.
+      if (st.reference) continue;
+      break;
+    }
     used += cost;
     kept.unshift(st.messages[i]);
   }
@@ -487,8 +493,9 @@ export function budgetAfterTrailing(budget, trailing) {
  *
  * Silence here is a claim that nothing was left behind, so it has to be true.
  */
-function omissionNote({ label, candidates, kept, omitted, newestTooLarge, noRoom }) {
+function omissionNote({ label, candidates, kept, omitted, newestTooLarge, noRoom, reference }) {
   if (omitted <= 0) return null;
+  if (reference) return "[" + omitted + " of " + candidates + " files from " + label + " are in the full context checkpoint only.]";
   if (kept.length === 0) {
     // Never let this land as "no conversation activity". An agent that said
     // nothing and an agent whose every word was too large to carry are opposite
@@ -510,7 +517,7 @@ function plural(n, word) {
 /** Accepts either the single-source shape or a labelled multi-source list. */
 function normaliseSources({ fromAgent, conversation, sources }) {
   if (Array.isArray(sources) && sources.length) {
-    return sources.map((st) => ({ label: st.label ?? cap(st.id ?? "agent"), messages: st.messages ?? [] }));
+    return sources.map((st) => ({ label: st.label ?? cap(st.id ?? "agent"), messages: st.messages ?? [], reference: st.reference, limit: st.limit }));
   }
   return [{ label: cap(fromAgent ?? "agent"), messages: conversation ?? [] }];
 }

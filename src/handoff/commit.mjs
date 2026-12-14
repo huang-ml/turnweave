@@ -118,6 +118,8 @@ export function commitHandoff(projectDir, s, plan, { sourceId, target, now, orig
       laneObj.activeAgent = handoffLane.activeAgent;
       laneObj.knownBy = handoffLane.knownBy;
       laneObj.pendingInjection = s.pendingInjection;
+      if (plan.snapshot) laneObj.lastContext = { ...plan.snapshot, createdAt: now };
+      else delete laneObj.lastContext;
       laneObj.git = gitNow;
       laneObj.pendingHandoff = { target, ready: true, requestedAt: now };
     });

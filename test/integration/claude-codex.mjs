@@ -53,20 +53,37 @@ try {
   const sessionId = randomUUID();
   const user = randomUUID();
   const metadata = { sessionId, cwd, version: "2.1.241", isSidechain: false, timestamp: new Date().toISOString() };
+  const tool = randomUUID();
+  const instruction = path.join(cwd, ".claude", "CLAUDE.md");
+  fs.mkdirSync(path.dirname(instruction));
+  fs.writeFileSync(instruction, "TURNWEAVE_CURRENT_INSTRUCTIONS");
   const rows = [
     { uuid: user, parentUuid: null, type: "user", message: { role: "user", content: "TURNWEAVE_REQUEST choose A" } },
     { uuid: randomUUID(), parentUuid: user, type: "assistant",
       message: { role: "assistant", model: "test", content: [{ type: "text", text: "TURNWEAVE_REPLY chose A" }] } },
+    { uuid: tool, parentUuid: user, type: "assistant",
+      message: { role: "assistant", model: "test", content: [{ type: "tool_use", name: "Read", id: "read_fixture", input: { file_path: instruction } }] } },
+    { uuid: randomUUID(), parentUuid: tool, type: "user",
+      message: { role: "user", content: [{ type: "tool_result", tool_use_id: "read_fixture", content: "TURNWEAVE_PAST_INSTRUCTIONS" }] } },
   ];
+  rows[2].parentUuid = rows[1].uuid;
   fs.mkdirSync(dir, { recursive: true });
   const transcript = path.join(dir, sessionId + ".jsonl");
   fs.writeFileSync(transcript, rows.map(row => JSON.stringify({ ...metadata, ...row })).join("\n") + "\n");
 
   // No interactive login is available in the test home. Exercise the real
   // companion and Codex import without checking readiness to start a model.
+  const opts = { from: "claude", session: sessionId, includeProject: true, checkTarget() {} };
+  const preview = handoff(cwd, "codex", { ...opts, dryRun: true });
+  assert.match(preview, /tool inputs, outputs/);
+  assert.doesNotMatch(preview, /TURNWEAVE_(CURRENT|PAST)_INSTRUCTIONS/);
+  handoff(cwd, "codex", { ...opts, noImport: true });
+  const prepared = loadState(cwd).pendingInjection;
+  const textDelta = fs.readFileSync(safeCheckpointPath(cwd, prepared.deltaFile), "utf8");
+  assert.match(textDelta, /TURNWEAVE_CURRENT_INSTRUCTIONS/);
+  assert.doesNotMatch(textDelta, /TURNWEAVE_PAST_INSTRUCTIONS/);
   handoff(cwd, "codex", {
-    from: "claude", session: sessionId,
-    checkTarget: () => {},
+    ...opts,
     transfer: file => transferClaudeSession(file),
   });
   const state = loadState(cwd);
@@ -78,7 +95,9 @@ try {
   assert.match(rollout, /TURNWEAVE_REQUEST/);
   assert.match(rollout, /TURNWEAVE_REPLY/);
   const delta = fs.readFileSync(safeCheckpointPath(cwd, state.pendingInjection.deltaFile), "utf8");
-  assert.doesNotMatch(delta, /TURNWEAVE_REQUEST|TURNWEAVE_REPLY/);
+  assert.match(rollout, /TURNWEAVE_PAST_INSTRUCTIONS/);
+  assert.match(delta, /TURNWEAVE_CURRENT_INSTRUCTIONS/);
+  assert.doesNotMatch(delta, /TURNWEAVE_REQUEST|TURNWEAVE_REPLY|TURNWEAVE_PAST_INSTRUCTIONS/);
   assert.ok(state.knownBy.claude.codex.rows > 0);
   console.log("Verified Claude plugin installation, Codex import, thread selection and duplicate suppression.");
 } finally {

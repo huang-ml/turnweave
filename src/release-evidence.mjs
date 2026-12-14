@@ -17,15 +17,15 @@ const commonGates = [
   ["dependencies", ["npm", "audit"]],
   ["release-ci", ["node", "bin/turnweave.mjs", "release-check", "--ci", "--json"]],
 ];
-export const RELEASE_GATES = [
-  ...commonGates,
-  ["agents", ["node", "bin/turnweave.mjs", "verify", "--all", "--json"]],
-  ["live-context", ["node", "bin/turnweave.mjs", "eval", "--live", "codex", "--json"]],
-];
 export const BETA_GATES = [
   ...commonGates,
   ["github-packages", ["npm", "run", "test:github-packages"]],
   ["native-import", ["npm", "run", "test:native"]],
+];
+export const RELEASE_GATES = [
+  ...BETA_GATES,
+  ["agents", ["node", "bin/turnweave.mjs", "verify", "--all", "--json"]],
+  ["live-context", ["node", "bin/turnweave.mjs", "eval", "--live", "codex", "--json"]],
 ];
 
 const digest = (value) => createHash("sha256").update(value).digest("hex");
@@ -36,14 +36,17 @@ function refusal(message) {
 
 // Opt in explicitly. A beta receipt must never authorize a stable version,
 // a different package pair or a publication under the latest tag.
-function requireBetaPair(root) {
+function requirePair(root, beta) {
+  const tag = beta ? "beta" : "latest";
+  const version = beta ? /^\d+\.\d+\.\d+-beta\.\d+$/ : /^\d+\.\d+\.\d+$/;
   const primary = JSON.parse(fs.readFileSync(path.join(root, "package.json"), "utf8"));
   const companion = JSON.parse(fs.readFileSync(path.join(root, "packages/mcp/package.json"), "utf8"));
   if (primary.name !== "turnweave" || companion.name !== "turnweave-mcp" ||
-      !/^\d+\.\d+\.\d+-beta\.\d+$/.test(primary.version) || primary.version !== companion.version ||
-      primary.publishConfig?.tag !== "beta" || companion.publishConfig?.tag !== "beta" ||
-      (process.env.npm_config_tag && process.env.npm_config_tag !== "beta")) {
-    throw refusal("Beta acceptance requires matching Turnweave beta versions and the beta dist-tag for both packages.");
+      !version.test(primary.version) || primary.version !== companion.version ||
+      primary.publishConfig?.tag !== tag || companion.publishConfig?.tag !== tag ||
+      (process.env.npm_config_tag && process.env.npm_config_tag !== tag)) {
+    throw refusal(beta ? "Beta acceptance requires matching Turnweave beta versions and the beta dist-tag for both packages."
+      : "Stable acceptance requires matching Turnweave stable versions and the latest dist-tag for both packages.");
   }
 }
 
@@ -71,7 +74,8 @@ function fingerprint(root) {
       for (const hook of ["prepack", "prepare", "postpack"]) {
         if (pkg.scripts?.[hook]) throw refusal(`Release evidence does not permit a ${hook} lifecycle script; build before preparing acceptance.`);
       }
-      const pack = parsePackResult(command(location, "npm", ["pack", "--ignore-scripts", "--json", "--pack-destination", temporary]), pkg.name);
+      // An outer npm publish --dry-run still needs real temporary bytes for verification.
+      const pack = parsePackResult(command(location, "npm", ["pack", "--no-dry-run", "--ignore-scripts", "--json", "--pack-destination", temporary]), pkg.name);
       if (!pack?.filename || path.basename(pack.filename) !== pack.filename) throw refusal("npm returned an invalid package filename.");
       return { directory, name: pkg.name, version: pkg.version,
         packageSha256: digest(fs.readFileSync(path.join(temporary, pack.filename))) };
@@ -96,7 +100,7 @@ export function prepareReleaseEvidence(root, { execute = runGate, beta = false }
   const file = releaseEvidencePath(root);
   // A failed recheck must not leave a previous success available for publishing.
   fs.rmSync(file, { force: true });
-  if (beta) requireBetaPair(root);
+  requirePair(root, beta);
   const startedAt = new Date().toISOString();
   const binding = fingerprint(root);
   const gates = [];
@@ -132,7 +136,6 @@ export function verifyReleaseEvidence(root) {
   }
   const profile = receipt.profile ?? "full"; // Receipts predating beta always required the live gates.
   if (!["full", "beta"].includes(profile)) throw refusal("Unknown release acceptance profile.");
-  if (profile === "beta") requireBetaPair(root);
   const required = profile === "beta" ? BETA_GATES : RELEASE_GATES;
   if (!Array.isArray(receipt.gates) || receipt.gates.length !== required.length ||
       required.some(([name, cmd], i) => {
@@ -140,6 +143,7 @@ export function verifyReleaseEvidence(root) {
         return gate?.name !== name || JSON.stringify(gate.command) !== JSON.stringify(cmd) ||
           !Number.isFinite(at) || at < start || at > end;
       })) throw refusal("Release acceptance is missing required gates or uses an older gate policy.");
+  requirePair(root, profile === "beta");
   if (JSON.stringify(receipt.binding) !== JSON.stringify(fingerprint(root))) {
     throw refusal("Release acceptance belongs to a different commit, package or toolchain.");
   }

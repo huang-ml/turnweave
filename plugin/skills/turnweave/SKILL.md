@@ -44,8 +44,14 @@ Follow these steps exactly:
 
    turnweave handoff <target> --summary "<SUMMARY>" --decisions "<DECISIONS>" --next "<NEXT>"
 
-   Turnweave itself validates the target and decides how the context travels.
-   Do not add flags of your own.
+   For requests to carry project instructions, use the explicit source agent
+   with `--from` and add `--include-project`. Select matching rules with
+   `--path <repo-relative-file>`. Use `--dry-run` to check the file list first.
+   Carry private overrides, memory, skill text or MCP names only when requested.
+   Never install skills or change permissions as part of a handoff.
+   For Claude to Codex, mention that the first native import can preserve
+   old tool results. For text-only requests use `--from claude --no-import`.
+   Otherwise let Turnweave choose the route and keep the default flags.
 
 5. If the command fails because the summary is too large, it says so and gives
    both numbers. Shorten it yourself and run the same command again, ONCE. Do not

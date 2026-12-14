@@ -10,9 +10,11 @@ import { parsePackResult } from "../src/npm-pack.mjs";
 import { packGitHubVariant } from "./github-package.mjs";
 
 const root = fileURLToPath(new URL("../", import.meta.url));
-const { binding } = verifyReleaseEvidence(root);
+const { binding, profile } = verifyReleaseEvidence(root);
+const beta = process.argv.includes("--beta");
+assert.equal(profile, beta ? "beta" : "full");
 const version = binding.packages[0].version;
-assert.match(version, /^\d+\.\d+\.\d+-beta\.\d+$/);
+assert.match(version, beta ? /^\d+\.\d+\.\d+-beta\.\d+$/ : /^\d+\.\d+\.\d+$/);
 const destination = path.join(root, "dist", `v${version}`);
 fs.mkdirSync(destination, { recursive: true });
 const digest = file => createHash("sha256").update(fs.readFileSync(path.join(destination, file))).digest("hex");
@@ -33,4 +35,4 @@ execFileSync("git", ["archive", "--format=zip", `--prefix=turnweave-${version}/`
 files.push(zip);
 assert.deepEqual(verifyReleaseEvidence(root).binding, binding);
 fs.writeFileSync(path.join(destination, "SHA256SUMS"), files.map(file => `${digest(file)}  ${file}\n`).join(""));
-console.log(`Verified beta artifacts for ${binding.commit} in ${destination}`);
+console.log(`Verified ${profile} artifacts for ${binding.commit} in ${destination}`);

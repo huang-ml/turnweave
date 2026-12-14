@@ -1,3 +1,4 @@
+import { collectContext } from "../context/index.mjs";
 import path from "node:path";
 import { selectedProjectSession } from "../discover.mjs";
 import { agentSlot, laneOf, DEFAULT_LANE } from "../state.mjs";
@@ -101,7 +102,7 @@ export function warnIfSourceUnreadable(projectDir, sourceId, sourceSlot) {
   );
 }
 
-export function sourceOptions(projectDir, target, { from, session, adopt, noImport, includeMemory }) {
+export function sourceOptions(projectDir, target, { from, session, adopt, noImport, includeMemory, ...options }) {
   if (noImport && (from !== "claude" || target !== "codex")) {
     throw new TurnweaveError("Use --no-import with 'turnweave handoff codex --from claude'.");
   }
@@ -113,7 +114,7 @@ export function sourceOptions(projectDir, target, { from, session, adopt, noImpo
   }
   return {
     selected: session === null ? null : selectedProjectSession(projectDir, from, session),
-    memory: includeMemory ? adapterFor("claude").projectMemory(projectDir) : null,
+    context: collectContext(projectDir, from, target, { ...options, includeMemory }),
   };
 }
 

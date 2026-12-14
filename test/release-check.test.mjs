@@ -82,14 +82,14 @@ test("release evidence binds actual package bytes and commit, expires and reject
   const executed = [];
   const execute = (_root, [name]) => { executed.push(name); };
   try {
-    fs.writeFileSync(path.join(root, "package.json"), JSON.stringify({ name: "turnweave-receipt-fixture", version: "1.0.0", files: ["index.js", "payload.bin"] }));
+    fs.writeFileSync(path.join(root, "package.json"), JSON.stringify({ name: "turnweave", publishConfig: { tag: "latest" }, version: "1.0.0", files: ["index.js", "payload.bin"] }));
     fs.writeFileSync(path.join(root, "index.js"), "export const value = 1;\n");
     fs.writeFileSync(path.join(root, ".gitignore"), "payload.bin\n");
     fs.writeFileSync(path.join(root, "payload.bin"), "first build");
     const companion = path.join(root, "packages", "mcp");
     fs.mkdirSync(companion, { recursive: true });
     fs.writeFileSync(path.join(companion, "package.json"), JSON.stringify({
-      name: "turnweave-mcp-receipt-fixture", version: "1.0.0", files: ["index.js", "payload.bin"],
+      name: "turnweave-mcp", publishConfig: { tag: "latest" }, version: "1.0.0", files: ["index.js", "payload.bin"],
     }));
     fs.writeFileSync(path.join(companion, "index.js"), "export const api = 1;\n");
     fs.writeFileSync(path.join(companion, "payload.bin"), "first companion build");
@@ -100,6 +100,14 @@ test("release evidence binds actual package bytes and commit, expires and reject
     assert.deepEqual(executed, RELEASE_GATES.map(([name]) => name));
     assert.deepEqual(verifyReleaseEvidence(root).binding.packages, prepared.binding.packages);
     assert.deepEqual(prepared.binding.packages.map((pkg) => pkg.directory), [".", "packages/mcp"]);
+    const dry = process.env.npm_config_dry_run;
+    try {
+      process.env.npm_config_dry_run = "true";
+      assert.equal(verifyReleaseEvidence(root).profile, "full");
+    } finally {
+      if (dry === undefined) delete process.env.npm_config_dry_run;
+      else process.env.npm_config_dry_run = dry;
+    }
     const file = releaseEvidencePath(root), original = fs.readFileSync(file);
     const linkedReceipt = file + ".linked";
     fs.linkSync(file, linkedReceipt);
@@ -132,7 +140,7 @@ test("release evidence binds actual package bytes and commit, expires and reject
     assert.throws(() => prepareReleaseEvidence(root, { execute: (_root, [name]) => {
       executed.push(name); if (name === "agents") throw new Error("offline");
     } }), /failed at agents/);
-    assert.deepEqual(executed, RELEASE_GATES.slice(0, 7).map(([name]) => name));
+    assert.deepEqual(executed, RELEASE_GATES.slice(0, RELEASE_GATES.findIndex(([name]) => name === "agents") + 1).map(([name]) => name));
     assert.equal(fs.existsSync(file), false, "a failed recheck invalidates previous success");
     assert.throws(() => prepareReleaseEvidence(root, { execute: () => {
       fs.writeFileSync(path.join(root, "payload.bin"), "changed during checks");
@@ -170,6 +178,7 @@ test("beta acceptance requires a matching tagged pair, scoped install and native
   write("turnweave-mcp", "1.0.0-beta.1", "beta");
   git("add", ".");
   git("-c", "user.name=Release Fixture", "-c", "user.email=fixture@example.invalid", "commit", "-qm", "fixture");
+  assert.throws(() => prepareReleaseEvidence(root, { execute() {} }), /matching Turnweave stable/);
   assert.equal(prepare().profile, "beta");
   assert.deepEqual(executed, [...RELEASE_GATES.slice(0, 6).map(([name]) => name), "github-packages", "native-import"]);
   assert.deepEqual(BETA_GATES.slice(0, 6), RELEASE_GATES.slice(0, 6));

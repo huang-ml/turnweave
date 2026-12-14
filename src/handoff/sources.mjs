@@ -37,7 +37,7 @@ function readHandoffSource(adapter, projectDir, slot, since, warnings) {
   }
 }
 
-export function collectSources(projectDir, s, target, sourceId, { fresh, memory, requireSource }) {
+export function collectSources(projectDir, s, target, sourceId, { fresh, context, requireSource }) {
   // Gather from EVERY agent the target has not caught up with, not only from the
   // one handing off. Without this a chain loses history at each hop: what Claude
   // told Grok never reaches Codex, because Grok's own stream is all that travels.
@@ -79,7 +79,7 @@ export function collectSources(projectDir, s, target, sourceId, { fresh, memory,
   }
   // Memory is an explicit snapshot. It has no transcript cursor and participates
   // in the same prompt budget and checkpoint retention as other source text.
-  if (memory) streams.push(memory);
+  if (context) streams.push(...context.streams);
   return { streams, work, warnings, auditRefs, auditMarks, sourceStamps, messageCount, packed };
 }
 

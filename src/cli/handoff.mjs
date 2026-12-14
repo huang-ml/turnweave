@@ -1,3 +1,4 @@
+import { contextOptions, contextFlags } from "./context.mjs";
 import { handoff } from "../handoff.mjs";
 import { projectSessions } from "../discover.mjs";
 import { AGENT_IDS, adapterFor } from "../agents/index.mjs";
@@ -23,7 +24,7 @@ export function handoffCommand(projectDir, argv) {
     parsed = parseArgs({ args: argv, allowPositionals: true, strict: true,
       options: { summary: { type: "string" }, decisions: { type: "string" }, next: { type: "string" },
         from: { type: "string", multiple: true }, session: { type: "string", multiple: true }, "no-import": { type: "boolean" },
-        "include-memory": { type: "boolean" },
+        ...contextFlags, "include-project": { type: "boolean" }, "context-hash": { type: "string" },
         adopt: { type: "boolean" }, "dry-run": { type: "boolean" } } });
   } catch (cause) { throw new TurnweaveError("Invalid handoff options; no handoff was prepared.", { cause }); }
   if (parsed.positionals.length !== 1) throw new TurnweaveError("Handoff requires exactly one target agent; no handoff was prepared.");
@@ -46,14 +47,14 @@ export function handoffCommand(projectDir, argv) {
     next: parsed.values.next,
     session: parsed.values.session?.[0],
     noImport: parsed.values["no-import"] ?? false,
-    includeMemory: parsed.values["include-memory"] ?? false,
+    ...contextOptions(parsed.values),
     adopt: parsed.values.adopt ?? false,
     dryRun: parsed.values["dry-run"] ?? false,
     from,
   };
   const usage =
     `Usage: turnweave handoff <${AGENT_IDS.join("|")}> [--summary "…"] [--decisions "…"] [--next "…"]` +
-    " [--from <agent>] [--adopt | --session <uuid>] [--no-import] [--include-memory] [--dry-run]";
+    " [--from <agent>] [--adopt | --session <uuid>] [--no-import] [--include-memory] [--include-project] [--dry-run]";
   if (!AGENT_IDS.includes(target)) {
     log(usage);
     process.exitCode = 1;

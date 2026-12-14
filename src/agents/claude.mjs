@@ -13,35 +13,17 @@
 // `kickoffArgs` is the missing half: the hook keeps delivering the content, and a
 // one-line prompt opens the turn. Deliberately carrying no delta, so the handoff
 // cannot land in the conversation twice.
-import fs from "node:fs";
 import path from "node:path";
 import { latestClaudeTranscript, claudeTranscriptsSince } from "../discover.mjs";
 import { claudeMessagesSince, transcriptMark, markedTranscript } from "../delta.mjs";
 import { probeJsonl, probeWithActivity } from "../probe.mjs";
-import { tryExec, fileExists, readJson, readTranscriptLines, readTranscriptFile, transcriptRetentionBudget, HOME, CLAUDE_DIR, claudeProjectDir, TurnweaveError } from "../util.mjs";
+import { tryExec, fileExists, readJson, readTranscriptLines, transcriptRetentionBudget, HOME, CLAUDE_DIR } from "../util.mjs";
 
 export const id = "claude";
 export const displayName = "Claude Code";
 export const injection = "hook";
 
-/** Only the explicitly requested project index, never linked notes or global settings. */
-export function projectMemory(projectDir) {
-  try {
-    const project = claudeProjectDir(projectDir);
-    const dir = path.join(project, "memory");
-    const expected = path.join(fs.realpathSync(CLAUDE_DIR), "projects", path.basename(project), "memory");
-    if (fs.realpathSync(dir) !== expected) throw new Error("Linked memory directory");
-    const bytes = readTranscriptFile(path.join(dir, "MEMORY.md"), { owned: true, encoding: null });
-    const text = new TextDecoder("utf-8", { fatal: true }).decode(bytes);
-    if (!text.trim() || text.includes("\0")) throw new Error("Invalid memory text");
-    return { id, label: "Claude Code project memory (MEMORY.md)", messages: [{ role: "assistant", text }] };
-  } catch (cause) {
-    if (cause.code === "TURNWEAVE_TRANSCRIPT_TOO_LARGE") throw cause;
-    throw new TurnweaveError("Could not read Claude's project memory. Check memory/MEMORY.md for a nonempty, unlinked UTF-8 file or omit --include-memory.", {
-      code: "TURNWEAVE_MEMORY_UNAVAILABLE", cause,
-    });
-  }
-}
+export { projectMemory } from "../context/memory.mjs";
 
 export const conflictFlags = [
   { flags: ["-c", "--continue"], value: "none", why: "Turnweave resumes the linked session" },

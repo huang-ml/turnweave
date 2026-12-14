@@ -4,14 +4,14 @@
 
 **Làm tiếp công việc từ Claude Code trong Codex rồi chuyển kết quả về Claude.** Mỗi agent dùng phiên làm việc, plugin, thông tin đăng nhập và quyền truy cập riêng. Turnweave chuyển nội dung trao đổi và những quyết định mà agent tiếp theo cần biết.
 
-[1.0.0-beta.1](https://github.com/huang-ml/turnweave/releases/tag/v1.0.0-beta.1) · Claude Code · Codex · Grok · Antigravity · OpenCode
+[1.0.0](https://github.com/huang-ml/turnweave/releases/tag/v1.0.0) · Claude Code · Codex · Grok · Antigravity · OpenCode
 
-## Cài bản beta
+## Cài đặt
 
-Dùng Node.js 20 trở lên. Nếu cần máy chủ MCP, cài thêm `turnweave-mcp@1.0.0-beta.1` cùng với CLI.
+Dùng Node.js 20 trở lên. Nếu cần máy chủ MCP, cài thêm `turnweave-mcp@1.0.0` cùng với CLI.
 
 ```bash
-npm install --global turnweave@1.0.0-beta.1
+npm install --global turnweave@1.0.0
 turnweave --version
 ```
 
@@ -49,7 +49,16 @@ turnweave handoff codex --from claude --session "$session_id" --no-import && tur
 ```
 
 - **`--no-import`** khởi động Codex với một đoạn ngữ cảnh giới hạn và đường dẫn tới bản trích xuất đầy đủ. Bỏ cờ này ở cả hai lệnh nếu muốn dùng plugin nhập phiên chính thức của OpenAI trong lần chuyển đầu.
-- **`--include-memory`** chỉ gửi thêm `MEMORY.md` của dự án Claude cho lần chuyển này. Hãy đọc lại trước khi gửi. Nội dung có thể xuất hiện trong tham số tiến trình, bản lưu cục bộ và yêu cầu gửi đến nhà cung cấp của agent nhận.
+- **`--include-memory`** gửi tối đa 200 dòng hoặc 25 KiB đầu tiên của `MEMORY.md` của dự án Claude cho lần chuyển này. Hãy đọc lại trước khi gửi. Nội dung có thể xuất hiện trong tham số tiến trình, bản lưu cục bộ và yêu cầu gửi đến nhà cung cấp của agent nhận.
+
+## [Hướng dẫn của dự án](../site/project-context.md)
+
+Xem trước các tệp trong dự án. Dùng `--include-project` với `--from claude` để gửi hướng dẫn và các quy tắc phù hợp. Lặp lại `--path` cho từng tệp. Lần nhập đầu bằng plugin có thể sao chép kết quả công cụ cũ. Dùng `--no-import` để chỉ chuyển văn bản.
+
+```bash
+turnweave context scan claude
+turnweave context diff claude codex --path src/main.ts
+```
 
 ## Chuyển ngay trong agent
 

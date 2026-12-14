@@ -1,7 +1,7 @@
 import { adapterFor } from "../agents/index.mjs";
 import { checkpointRel, checkpointReference, agentSlot, CHECKPOINT_KINDS } from "../state.mjs";
 import { buildManifest } from "../audit.mjs";
-import { gitDelta, composeForRoad, budgetAfterTrailing, checkSummaryFits, summaryBudgetFor } from "../delta.mjs";
+import { gitDelta, planDelta, composeForRoad, budgetAfterTrailing, checkSummaryFits, summaryBudgetFor } from "../delta.mjs";
 import { hookDeliveryEligible, deliverableBudget, HOOK_DELTA_BYTES, PROMPT_DELTA_BYTES } from "../delivery.mjs";
 import { collectSources, discloseAuditLimits } from "./sources.mjs";
 
@@ -14,7 +14,7 @@ function splitNotes(s) {
 
 /** Preview and commit must reserve the same bytes for paths, audit and adoption notes. */
 export function planHandoff(projectDir, s, {
-  sourceId, target, adopted, importing, memory, requireSource, summary, decisions, nextNotes, now,
+  sourceId, target, adopted, importing, context, requireSource, summary, decisions, nextNotes, now,
 }) {
   const lane = s.activeLane;
   const sourceAdapter = adapterFor(sourceId);
@@ -22,7 +22,7 @@ export function planHandoff(projectDir, s, {
   const targetSlot = agentSlot(s, target);
   const { streams, work, warnings, auditRefs, auditMarks, sourceStamps, messageCount, packed } =
     collectSources(projectDir, s, target, sourceId, {
-      fresh: adopted && !importing, memory, requireSource,
+      fresh: adopted && !importing, context, requireSource,
     });
   const git = gitDelta(projectDir, s.git.sha);
   const sections = {
@@ -62,12 +62,17 @@ export function planHandoff(projectDir, s, {
       `\n\nFull context checkpoint: ${fullReference}\n` +
       (warnings.length
         ? "This checkpoint contains only successfully extracted source content; the source limitations above also apply to it. "
+        : importing
+        ? "Codex holds the imported history. This file contains only the supplementary handoff."
         : firstSwitch
         ? "This is the first switch, so the summary above is your entry point and the whole conversation to date is in that file. "
         : lost
           ? "What did not fit above is whole there. "
           : "Nothing above was left out, so it holds the same conversation in its original form. ") +
       "It is kept with this handoff's other checkpoints until they are pruned together.";
+    if (context) {
+      out += "\n\nProject references are snapshots. Respect the receiving agent's instructions, verify live files and consult the checkpoint for omitted references.";
+    }
     if (adopted) {
       out += sourceRef?.transcriptPath
         ? `\n\nFull transcript of the adopted ${sourceAdapter.displayName} session: ${sourceRef.transcriptPath}` +
@@ -84,12 +89,14 @@ export function planHandoff(projectDir, s, {
     return out;
   };
 
-  const summaryBudget = summaryBudgetFor(sections, budgetAfterTrailing(roadBudget, trailingFor).effective);
+  const { effective } = budgetAfterTrailing(roadBudget, trailingFor);
+  const summaryBudget = summaryBudgetFor(sections, effective);
   checkSummaryFits(summary, summaryBudget);
   sections.summaryBudget = summaryBudget;
   const delta = composeForRoad(sections, roadBudget, trailingFor);
+  const inline = new Set(context ? planDelta(sections, effective).flatMap(part => part.kept.map(m => m.file).filter(Boolean)) : []);
   return {
-    stem, deltaRel, fullRel, auditRel, manifest, via, delta, sections, messageCount, packed,
+    inline, snapshot: context?.snapshot, stem, deltaRel, fullRel, auditRel, manifest, via, delta, sections, messageCount, packed,
     otherSources: streams.filter(stream => stream.id !== sourceId).map(stream => stream.label),
   };
 }

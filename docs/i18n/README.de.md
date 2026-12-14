@@ -4,14 +4,14 @@
 
 **Setze eine Aufgabe aus Claude Code in Codex fort und bringe das Ergebnis zurück zu Claude.** Jeder Agent behält seine eigene Sitzung, Plugins, Zugangsdaten und Berechtigungen. Turnweave übergibt den Gesprächsverlauf und die Entscheidungen, die der nächste Agent braucht.
 
-[1.0.0-beta.1](https://github.com/huang-ml/turnweave/releases/tag/v1.0.0-beta.1) · Claude Code · Codex · Grok · Antigravity · OpenCode
+[1.0.0](https://github.com/huang-ml/turnweave/releases/tag/v1.0.0) · Claude Code · Codex · Grok · Antigravity · OpenCode
 
-## Beta installieren
+## Installation
 
-Verwende Node.js 20 oder neuer. Für den optionalen MCP-Server installiere zusätzlich zur CLI `turnweave-mcp@1.0.0-beta.1`.
+Verwende Node.js 20 oder neuer. Für den optionalen MCP-Server installiere zusätzlich zur CLI `turnweave-mcp@1.0.0`.
 
 ```bash
-npm install --global turnweave@1.0.0-beta.1
+npm install --global turnweave@1.0.0
 turnweave --version
 ```
 
@@ -50,6 +50,15 @@ turnweave handoff codex --from claude --session "$session_id" --no-import && tur
 
 - **`--no-import`** startet Codex mit einem begrenzten Eingabetext und dem Pfad zum vollständig extrahierten Text. Entferne die Option aus beiden Befehlen, um beim ersten Wechsel das offizielle Import-Plugin von OpenAI zu nutzen.
 - **`--include-memory`** übergibt die Datei `MEMORY.md` des Claude-Projekts nur bei diesem Wechsel. Prüfe den Inhalt vorher. Er kann in Prozessargumenten, lokalen Prüfpunkten und Anfragen an den Anbieter des Zielagenten erscheinen.
+
+## [Projektanweisungen](../site/project-context.md)
+
+Prüfe vor dem Wechsel die Dateien. Mit `--include-project` und `--from claude` überträgst du die Anweisungen und passenden Regeln. Wiederhole `--path` für jede Datei. Beim ersten nativen Import können ältere Werkzeugausgaben enthalten sein. Verwende `--no-import` für die reine Textübergabe.
+
+```bash
+turnweave context scan claude
+turnweave context diff claude codex --path src/main.ts
+```
 
 ## Direkt im Agenten wechseln
 

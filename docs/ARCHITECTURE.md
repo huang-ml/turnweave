@@ -136,19 +136,9 @@ turn the user triggered the switch. They carry intent, which neither files nor
 git can show. When the agent cannot provide a summary, Turnweave labels the
 mechanical extract as a record rather than pretending it is a reading.
 
-**Tool calls and their output never cross.** They are enormous, shaped
-differently by every vendor, and not replayable in another agent. On this
-repository a raw Claude session file is 14.9MB of which 285KB is conversation:
-the tool output is the noise. The receiving agent debugs against the repository
-itself rather than against a stale account of somebody else's run. The honest
-cost is that a failure which lived only in tool output, and which nobody wrote
-down, does not travel.
+The text extractor omits separate tool calls and results. The first official Claude-to-Codex import can retain both in native history. Its historical output may predate the current working tree. Turnweave also maintains a local audit manifest.
 
-Each bounded delta is budgeted. The summary and non-trimmable evidence are
-reserved first; conversation is carried as whole messages and omitted messages
-are counted rather than cut mid-message. Beside it, every handoff also writes a
-**full-context checkpoint** holding every message verbatim. That exists because
-a size cap once clipped long prose in the middle of drafting it.
+For [project context](site/project-context.md), the CLI selects project-relative instructions and scoped rules, optional memory, and explicit Markdown skills or MCP names. Each reference is independent. Smaller files can still fit when a larger one exceeds the delivery budget. Conversation messages keep their order and retain a contiguous recent tail. The full checkpoint holds all extracted text for that handoff. During a native import it contains supplementary material, with the imported conversation stored separately by Codex.
 
 ## knownBy: why chains keep their history
 

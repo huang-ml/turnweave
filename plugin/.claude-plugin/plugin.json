@@ -1,6 +1,6 @@
 {
   "name": "turnweave",
-  "version": "1.0.0-beta.1",
+  "version": "1.0.0",
   "description": "Resume coding tasks across Claude Code, Codex, Grok, Antigravity and OpenCode.",
   "author": {
     "name": "Turnweave contributors"

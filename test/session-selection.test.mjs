@@ -235,7 +235,7 @@ test("oversized prompt memory stays whole in the checkpoint with the selected co
   fs.mkdirSync(dir);
   const note = "FIRST_ENTRY" + "abc".repeat(52000) + "LAST_ENTRY";
   fs.writeFileSync(path.join(dir, "MEMORY.md"), note);
-  const result = run(cwd, [...toCodex(source.id), "--no-import", "--include-memory"]);
+  const result = run(cwd, [...toCodex(source.id), "--no-import", "--include-memory", "--full-memory"]);
   assert.equal(result.status, 0, result.stderr);
   const prompt = pending(cwd);
   assert.match(prompt, /RECENT_PROGRESS/);

@@ -4,14 +4,14 @@
 
 **Claude Code で始めた作業を Codex で続け、結果を Claude に持ち帰れます。** セッション、プラグイン、認証情報、権限はエージェントごとに独立しています。Turnweave は次のエージェントに必要な会話と決定事項を引き継ぎます。
 
-[1.0.0-beta.1](https://github.com/huang-ml/turnweave/releases/tag/v1.0.0-beta.1) · Claude Code · Codex · Grok · Antigravity · OpenCode
+[1.0.0](https://github.com/huang-ml/turnweave/releases/tag/v1.0.0) · Claude Code · Codex · Grok · Antigravity · OpenCode
 
-## ベータ版をインストールする
+## インストール
 
-Node.js 20 以上を使用してください。MCP サーバーが必要な場合は、CLI と一緒に `turnweave-mcp@1.0.0-beta.1` をインストールします。
+Node.js 20 以上を使用してください。MCP サーバーが必要な場合は、CLI と一緒に `turnweave-mcp@1.0.0` をインストールします。
 
 ```bash
-npm install --global turnweave@1.0.0-beta.1
+npm install --global turnweave@1.0.0
 turnweave --version
 ```
 
@@ -50,6 +50,15 @@ turnweave handoff codex --from claude --session "$session_id" --no-import && tur
 
 - **`--no-import`** 長さを制限したプロンプトと、抽出した全文の保存先を Codex に渡します。初回に OpenAI 公式のインポートプラグインを使う場合は、両方のコマンドからこのオプションを外します。
 - **`--include-memory`** 今回に限り Claude プロジェクトの `MEMORY.md` を追加します。内容がプロセス引数、ローカルのチェックポイント、引き継ぎ先のプロバイダーへのリクエストに含まれる場合があるため、事前に確認してください。
+
+## [プロジェクトの指示](../site/project-context.md)
+
+事前にファイルを確認してください。`--include-project` と `--from claude` で指示と該当するルールを渡せます。`--path` は複数指定できます。初回のネイティブインポートには過去のツール出力が含まれる場合があります。テキストだけを渡すには `--no-import` を使います。
+
+```bash
+turnweave context scan claude
+turnweave context diff claude codex --path src/main.ts
+```
 
 ## エージェント内で切り替える
 

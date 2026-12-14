@@ -4,7 +4,7 @@ This optional stdio transport implements Turnweave MCP API 1 and requires
 Node.js 20 or later. Install the matching CLI and companion together.
 
 ```bash
-npm install --global turnweave@1.0.0-beta.1 turnweave-mcp@1.0.0-beta.1
+npm install --global turnweave@1.0.0 turnweave-mcp@1.0.0
 turnweave mcp --project /absolute/path/to/project
 ```
 

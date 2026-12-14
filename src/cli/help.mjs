@@ -72,11 +72,24 @@ ${cmd("lane attach <name> --worktree <path>")}Connect an existing worktree witho
 ${cmd("adapters [--json]")}List registered adapters and their declared capabilities
 ${cmd("mcp [--allow-content]")}Serve read-only MCP over stdio for this project
 ${cmd("watch --policy read-only")}Stream status changes as JSON lines; no automatic actions
+${cmd("context scan [agent]")}List project references, skills and MCP names without content
+${cmd("context inspect <agent> [target]")}Inspect files and sizes. Use --show-content to review selected text
+${cmd("context diff <from> <to>")}Compare project support. Add --prepared to compare with the last snapshot
+${cmd("context sync <from> <to>")}Review a --skill NAME conversion. Add --apply to install Markdown
+${cont}Use --json for machine-readable context reports
 ${cmd("sessions <claude|codex> [--json]")}List project session IDs and modification times
 ${cmd("handoff <agent> [flags]")}Prepare a handoff; --dry-run previews without changing state
 ${cont}--from <agent> --session <uuid> selects a Claude or Codex session
 ${cont}--no-import seeds Codex from Claude text without the import plugin
-${cont}--include-memory copies Claude's project MEMORY.md for this handoff
+${cont}--include-project uses --from and reads matching project instructions
+${cont}--path FILE selects nested guidance and conditional rules (repeatable)
+${cont}--context-file PATH selects a discovered file. --include-local adds local guidance
+${cont}--include-skill NAME adds reviewed skill text. --include-mcp adds names only
+${cont}--include-memory adds Claude's project index (200 lines or 25 KiB)
+${cont}--full-memory includes the full index. --memory-note NAME.md selects a note
+${cont}--memory-dir DIR explicitly chooses a trusted Claude memory directory
+${cont}--context-budget BYTES limits inline references. --context-hash SHA256 pins selection
+${cont}--dry-run --show-content displays the bounded text. Native imports may include tool results
 ${cmd("inspect")}Show what the last handoff's agents actually ran ( failures first;
 ${cont}--json for the raw manifest; --lane <name> for another lane )
 ${cmd("clean")}Prune old checkpoints (keeps newest ${DEFAULT_KEEP_GROUPS} handoffs and
