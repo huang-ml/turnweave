@@ -1,6 +1,6 @@
 import { contextOptions, contextFlags } from "./context.mjs";
 import { handoff } from "../handoff.mjs";
-import { projectSessions } from "../discover.mjs";
+import { listSessions, SESSION_AGENTS } from "../sessions.mjs";
 import { AGENT_IDS, adapterFor } from "../agents/index.mjs";
 import { log, BAD, TurnweaveError } from "../util.mjs";
 import { parseArgs } from "./options.mjs";
@@ -9,13 +9,13 @@ export function sessionsCommand(projectDir, argv) {
   const parsed = parseArgs({ args: argv, allowPositionals: true, strict: true,
     options: { json: { type: "boolean" } } });
   const [agent] = parsed.positionals;
-  if (parsed.positionals.length !== 1 || !["claude", "codex"].includes(agent)) {
-    throw new TurnweaveError("Usage: turnweave sessions <claude|codex> [--json]");
+  if (parsed.positionals.length !== 1 || !SESSION_AGENTS.includes(agent)) {
+    throw new TurnweaveError("Usage: turnweave sessions <agent> [--json]");
   }
-  const rows = projectSessions(projectDir, agent).map(({ id, updatedAt }) => ({ id, updatedAt }));
+  const rows = listSessions(projectDir, agent).map(({ id, updatedAt }) => ({ id, updatedAt }));
   if (parsed.values.json) log(JSON.stringify(rows, null, 2));
   else if (!rows.length) log(`No matching ${adapterFor(agent).displayName} sessions in this project.`);
-  else for (const row of rows) log(`${row.updatedAt}  ${row.id}`);
+  else for (const row of rows) log(`${row.updatedAt ?? "unknown date"}  ${row.id}`);
 }
 
 export function handoffCommand(projectDir, argv) {
@@ -54,7 +54,7 @@ export function handoffCommand(projectDir, argv) {
   };
   const usage =
     `Usage: turnweave handoff <${AGENT_IDS.join("|")}> [--summary "…"] [--decisions "…"] [--next "…"]` +
-    " [--from <agent>] [--adopt | --session <uuid>] [--no-import] [--include-memory] [--include-project] [--dry-run]";
+    " [--from <agent>] [--adopt | --session <id>] [--no-import] [--include-memory] [--include-project] [--dry-run]";
   if (!AGENT_IDS.includes(target)) {
     log(usage);
     process.exitCode = 1;

@@ -15,7 +15,7 @@ const manifest = JSON.parse(fs.readFileSync(path.join(installed, "package.json")
 assert.equal(manifest.name, process.argv.includes("--github-packages") ? "@huang-ml/turnweave" : "turnweave");
 const companionName = `${manifest.name}-mcp`;
 for (const absent of ["test", "notes", ".turnweave"]) assert.equal(fs.existsSync(path.join(installed, absent)), false);
-for (const required of ["src/agents/aider_driver.py", "src/agents/aider_lock.py", "codex/SKILL.md"]) {
+for (const required of ["src/agents/aider_driver.py", "src/agents/aider_lock.py", "codex/SKILL.md", "plugin/hooks/hooks.json"]) {
   assert.ok(fs.statSync(path.join(installed, required)).isFile());
 }
 const root = fs.mkdtempSync(path.join(os.tmpdir(), "turnweave-installed-"));
@@ -150,6 +150,8 @@ let client, sharingServer, sharingClosed;
 try {
   assert.ok(run(empty, ["--version"]).includes(manifest.version));
   assert.ok(run(empty, ["--help"]).includes("artifact"));
+  assert.match(run(empty, ["session", "--help"]), /turnweave session claude/);
+  assert.deepEqual(JSON.parse(run(empty, ["sessions", "claude", "--json"])), []);
   JSON.parse(run(empty, ["status", "--json"]));
   JSON.parse(run(empty, ["project", "list", "--json"]));
   assert.deepEqual(fs.readdirSync(empty), []);

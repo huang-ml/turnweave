@@ -22,6 +22,11 @@ export function findCompanionScript() {
   return null;
 }
 
+/** A missing import plugin still allows a text handoff. */
+export function hasOfficialImport() {
+  return !!findCompanionScript();
+}
+
 /**
  * Run the official transfer for a Claude transcript.
  * Returns {threadId, sessionId, sourcePath}. Throws with a readable message on failure.
@@ -41,7 +46,7 @@ export function transferClaudeSession(transcriptPath) {
   }
   let stdout;
   try {
-    stdout = execFileSync("node", [companion, "transfer", "--json", "--source", transcriptPath], {
+    stdout = execFileSync(process.execPath, [companion, "transfer", "--json", "--source", transcriptPath], {
       encoding: "utf8",
       timeout: 120000,
       killSignal: "SIGKILL",

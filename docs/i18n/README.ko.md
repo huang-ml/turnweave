@@ -4,7 +4,7 @@
 
 **Claude Code에서 시작한 작업을 Codex에서 이어 가고 결과를 Claude로 가져오세요.** 각 에이전트는 자체 세션, 플러그인, 인증 정보와 권한을 유지합니다. Turnweave는 다음 에이전트에 필요한 대화와 결정 사항을 전달합니다.
 
-[1.0.0](https://github.com/huang-ml/turnweave/releases/tag/v1.0.0) · Claude Code · Codex · Grok · Antigravity · OpenCode
+[1.1.0](https://github.com/huang-ml/turnweave/releases/tag/v1.1.0) · Claude Code · Codex · Grok · Antigravity · OpenCode
 
 ## 설치
 
@@ -23,7 +23,7 @@ curl -fsSL https://raw.githubusercontent.com/huang-ml/turnweave/main/install.sh 
 CLI를 사용하려면 Node.js 18.18 이상이 필요합니다.
 
 ```bash
-npm install --global turnweave@1.0.0
+npm install --global turnweave@1.1.0
 turnweave --version
 ```
 
@@ -38,6 +38,18 @@ turnweave doctor
 `Available routes`에서 `claude->codex`를 찾으세요. `CONFIGURED`는 해당 경로가 로컬 검사를 통과했다는 뜻입니다. `turnweave doctor --deep`은 사용 가능한 각 에이전트에 실제 질문을 보내므로 사용량이 차감될 수 있습니다.
 
 플러그인이나 스킬이 없으면 `NOT CONFIGURED`가 표시될 수 있습니다. 이 경우에도 `--no-import --dry-run`으로 저장한 세션을 미리 볼 수 있습니다.
+
+## 대화형 세션 선택
+
+세션을 시작한 디렉터리에서 다음 명령을 실행하세요.
+
+```bash
+turnweave session
+```
+
+`turnweave session claude`로 Claude Code 세션 목록을 바로 엽니다. `/`로 ID, 날짜, 레인을 검색하고 `r`로 새로 고칩니다. 처음 Codex로 전환할 때 두 방식이 모두 지원되면 `t`로 기록 가져오기와 텍스트만 보내기 중 하나를 선택할 수 있습니다.
+
+↑/↓와 Enter로 기존 에이전트, 세션, 작업을 이어갈 에이전트를 차례로 선택하세요. `p`로 첫 사용자 메시지를 미리 보고 Esc로 돌아가거나 `q`로 종료할 수 있습니다. 마지막에 Enter를 누르면 에이전트가 실행됩니다.
 
 ## 저장한 세션을 Codex에서 이어 가기
 

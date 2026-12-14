@@ -12,9 +12,9 @@ turnweave doctor
 
 The report checks agent CLIs, sign-in indicators, plugins, hooks, storage and session readability. The default check leaves configuration unchanged and sends no model prompts.
 
-When a session is available, Turnweave tries to parse it using the installed version's reader. A new project can have no sessions yet. For OpenCode, the report also checks whether the local SQLite schema supports handoff delivery.
+When a session is available, Turnweave tries to parse it using the installed version's reader. A new project can have no sessions yet. A session with zero messages has no conversation text to transfer yet. For OpenCode, the report checks for `sqlite3` and a compatible local store. Some CLIs offer no reliable local sign-in check. An unknown sign-in status means you may need to verify access in the agent itself.
 
-Under `Available routes`, find the direction you want, such as `claude->codex`.
+Under `Available routes`, find the direction you want, such as `claude->codex`. The terminal shows routes between installed agents. `turnweave doctor --json` includes all directed routes and diagnostics for missing agents.
 
 | Status | What to do |
 | --- | --- |
@@ -22,7 +22,7 @@ Under `Available routes`, find the direction you want, such as `claude->codex`.
 | `NOT CONFIGURED` | Review the missing items under each agent. If only a plugin or skill is missing, you can still preview a saved Claude transcript with `--no-import --dry-run`. |
 | `SESSION UNREADABLE` | Check the session warning, original project directory and transcript location. Confirm Turnweave can still read the agent's session format. |
 
-The first Claude Code → Codex switch has a separate import check. If you see `official import unavailable`, use `--no-import` for a text handoff or install the official import plugin.
+The first Claude Code → Codex switch has a separate import check. If the official plugin is missing, `turnweave session claude` offers a text handoff. For the manual command, use `--no-import` or install the official import plugin.
 
 ## Choose a diagnostic
 

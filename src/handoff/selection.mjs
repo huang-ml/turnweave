@@ -1,6 +1,6 @@
 import { collectContext } from "../context/index.mjs";
 import path from "node:path";
-import { selectedProjectSession } from "../discover.mjs";
+import { selectedProjectSession, SESSION_AGENTS } from "../sessions.mjs";
 import { agentSlot, laneOf, DEFAULT_LANE } from "../state.mjs";
 import { adapterFor, AGENT_IDS } from "../agents/index.mjs";
 import { laneWorkspace } from "../worktree.mjs";
@@ -109,8 +109,8 @@ export function sourceOptions(projectDir, target, { from, session, adopt, noImpo
   if (includeMemory && from !== "claude") {
     throw new TurnweaveError("Use --include-memory with --from claude.");
   }
-  if (session !== null && (adopt || !["claude", "codex"].includes(from))) {
-    throw new TurnweaveError("Use --session with --from claude or --from codex. Omit --adopt when selecting an exact session.");
+  if (session !== null && (adopt || !SESSION_AGENTS.includes(from))) {
+    throw new TurnweaveError("Use --session with --from <agent>. Omit --adopt when selecting an exact session.");
   }
   return {
     selected: session === null ? null : selectedProjectSession(projectDir, from, session),

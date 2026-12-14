@@ -47,8 +47,14 @@ const SCHEMA =
 function freshDb() {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), "oc-db-"));
   const db = path.join(dir, "opencode.db");
-  execFileSync("sqlite3", [db, SCHEMA]);
+  execFileSync("sqlite3", [db, SCHEMA + ["ses_a", "ses_real"].map(id =>
+    `INSERT INTO session (id, project_id, slug, directory, title, version, time_created, time_updated)
+     VALUES ('${id}', 'global', 'demo', '/demo', 'test', '1', 1, 1);`).join("")]);
   return { dir, db };
+}
+
+function runWrite(pre) {
+  return execFileSync(pre.cmd, pre.args, { input: pre.input, stdio: ["pipe", "pipe", "pipe"] });
 }
 
 test("the injection writes one message and its text part, together", () => {
@@ -115,7 +121,7 @@ test("fabricating a session rolls back the session when its message write fails"
     // The session and message are one transaction. Removing the message table
     // forces the second write to fail; the session must not survive as a ghost.
     execFileSync("sqlite3", [db, "DROP TABLE message;"]);
-    assert.throws(() => execFileSync("sqlite3", [db, fabricated.preResume.args[1]], { stdio: "ignore" }));
+    assert.throws(() => runWrite(fabricated.preResume));
     assert.equal(
       execFileSync("sqlite3", [db, "SELECT count(*) FROM session WHERE id LIKE 'ses_turnweave%';"]).toString().trim(),
       "0",
@@ -152,10 +158,10 @@ test("preResume returns a runnable write when the store exists, and nothing when
     process.env.OPENCODE_HOME = path.dirname(db);
     const pre = preResume({ id: "ses_a" }, "delta");
     assert.equal(pre.cmd, "sqlite3", "the launcher runs the write, so the write is not a side effect of building it");
-    assert.equal(pre.args[0], db);
+    assert.equal(pre.args.at(-1), db);
     assert.equal(pre.timeout, SQLITE_OPERATION_TIMEOUT_MS);
     assert.equal(pre.operation, "OpenCode context injection");
-    assert.match(pre.args[1], /INSERT OR IGNORE INTO message/);
+    assert.match(pre.input, /INSERT OR IGNORE INTO message/);
     assert.equal(preResume({ id: null }, "delta"), null);
     assert.equal(preResume({ id: "ses_a" }, ""), null, "no delta, nothing to inject");
     fs.rmSync(dir, { recursive: true, force: true });
@@ -414,7 +420,7 @@ test("a resume with the store present routes delivery through preResume", () => 
       const execute = cp.execFileSync;
       const spawn = cp.spawn;
       cp.execFileSync = (cmd, args, options) => {
-        if (cmd === 'sqlite3' && options?.stdio === 'ignore') {
+        if (cmd === 'sqlite3' && options?.input?.includes('turnweave_receipt')) {
           return execute(process.execPath, ['-e',
             "process.on('SIGTERM', () => {}); setTimeout(() => { require('node:fs').writeFileSync('helper-survived', 'yes'); process.exit(0); }, 1800);"
           ], { ...options, timeout: 500 });
@@ -428,7 +434,7 @@ test("a resume with the store present routes delivery through preResume", () => 
       const { main } = await import(${JSON.stringify(new URL("../src/cli.mjs", import.meta.url).href)});
       await main(['opencode']);
     `], { cwd: project, env: { ...process.env }, encoding: "utf8", timeout: 10000, killSignal: "SIGKILL" });
-    assert.equal(result.status, 0, result.stdout + result.stderr);
+    assert.equal(result.status, 1, result.stdout + result.stderr);
     assert.match(result.stdout, /timed out.*stays pending/);
     assert.equal(fs.existsSync(path.join(project, "helper-survived")), false,
       "the helper must terminate at the deadline even when it ignores SIGTERM");
@@ -510,7 +516,7 @@ test("a first switch WITH a store fabricates a session and delivers on the spot"
     assert.equal(built.preResume.cmd, "sqlite3", "delivery is the direct store write");
     assert.deepEqual(built.args, ["--session", built.fabricatedId], "and it resumes the very session it fabricated");
     // The write it hands the launcher really creates the session and the message.
-    execFileSync("sqlite3", [db, built.preResume.args[1]]);
+    runWrite(built.preResume);
     assert.equal(execFileSync("sqlite3", [db, `SELECT count(*) FROM session WHERE id='${built.fabricatedId}';`]).toString().trim(), "1");
     assert.equal(execFileSync("sqlite3", [db, `SELECT count(*) FROM message WHERE session_id='${built.fabricatedId}';`]).toString().trim(), "1");
   } finally {
@@ -554,7 +560,7 @@ test("fabricateSession resolves project_id from the store, falling back to globa
     process.env.OPENCODE_HOME = path.dirname(db);
 
     const a = fabricateSession(projected, "delta A", 1000);
-    execFileSync("sqlite3", [db, a.preResume.args[1]]);
+    runWrite(a.preResume);
     assert.equal(
       execFileSync("sqlite3", [db, `SELECT project_id FROM session WHERE id='${a.id}';`]).toString().trim(),
       "proj_real",
@@ -562,7 +568,7 @@ test("fabricateSession resolves project_id from the store, falling back to globa
     );
 
     const b = fabricateSession(fresh, "delta B", 1000);
-    execFileSync("sqlite3", [db, b.preResume.args[1]]);
+    runWrite(b.preResume);
     assert.equal(
       execFileSync("sqlite3", [db, `SELECT project_id FROM session WHERE id='${b.id}';`]).toString().trim(),
       "global",
@@ -761,11 +767,11 @@ test("schemaHealth distinguishes a compatible, missing and incompatible store", 
     fs.renameSync(path.join(compatible.dir, "opencode.db"), custom);
     process.env.OPENCODE_DB = "custom.db";
     assert.equal(schemaHealth().status, "compatible");
-    assert.equal(preResume({ id: "ses_custom" }, "context").args[0], custom);
+    assert.equal(preResume({ id: "ses_custom" }, "context").args.at(-1), custom);
     process.env.OPENCODE_DB = custom;
     process.env.OPENCODE_HOME = empty;
     assert.equal(schemaHealth().status, "compatible");
-    assert.equal(fabricateSession(empty, "context").preResume.args[0], custom);
+    assert.equal(fabricateSession(empty, "context").preResume.args.at(-1), custom);
     process.env.OPENCODE_DB = ":memory:";
     assert.equal(schemaHealth().status, "unreadable");
     assert.equal(preResume({ id: "ses_custom" }, "context"), null);
@@ -776,7 +782,7 @@ test("schemaHealth distinguishes a compatible, missing and incompatible store", 
     fs.mkdirSync(path.join(empty, "opencode"));
     fs.copyFileSync(custom, path.join(empty, "opencode", "opencode.db"));
     assert.equal(schemaHealth().status, "compatible");
-    assert.equal(preResume({ id: "ses_custom" }, "context").args[0], path.join(empty, "opencode", "opencode.db"));
+    assert.equal(preResume({ id: "ses_custom" }, "context").args.at(-1), path.join(empty, "opencode", "opencode.db"));
     fs.rmSync(compatible.dir, { recursive: true, force: true });
 
     const incompatible = fs.mkdtempSync(path.join(os.tmpdir(), "oc-schema-bad-"));
@@ -858,6 +864,39 @@ test("turnweaveTouchedSessionIds reads the sessions Turnweave has injected into"
   } finally {
     if (prev === undefined) delete process.env.OPENCODE_HOME;
     else process.env.OPENCODE_HOME = prev;
+    fs.rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test("OpenCode refuses absent, moved and silently ignored writes even with foreign keys off", () => {
+  const { db, dir } = freshDb();
+  try {
+    const attempt = (id, project) => runWrite({ cmd: "sqlite3", args: ["-batch", "-bail", db],
+      input: injectionSql(id, "QA_HANDOFF", 1, project) });
+    assert.throws(() => attempt("ses_absent", "/demo"));
+    assert.throws(() => attempt("ses_a", "/elsewhere"));
+    execFileSync("sqlite3", [db, "CREATE TRIGGER skip_part BEFORE INSERT ON part BEGIN SELECT RAISE(IGNORE); END;"]);
+    assert.throws(() => attempt("ses_a", "/demo"));
+    assert.equal(execFileSync("sqlite3", [db, "SELECT count(*) FROM message;"], { encoding: "utf8" }).trim(), "0");
+  } finally { fs.rmSync(dir, { recursive: true, force: true }); }
+});
+
+test("OpenCode large quoted text stays out of argv and retries preserve a single copy", () => {
+  const { db, dir } = freshDb();
+  const previous = process.env.OPENCODE_DB;
+  try {
+    process.env.OPENCODE_DB = db;
+    const text = "PRIVATE demo's\\\n".repeat(8000);
+    const cmd = preResume({ id: "ses_a" }, text, "/demo");
+    assert.ok(Buffer.byteLength(cmd.input) > 131072);
+    assert.ok(!cmd.args.join(" ").includes("PRIVATE"));
+    runWrite(cmd);
+    runWrite(cmd);
+    assert.equal(execFileSync("sqlite3", [db, "SELECT json_extract(data,'$.text') FROM part;"],
+      { encoding: "utf8" }), text + "\n");
+  } finally {
+    if (previous === undefined) delete process.env.OPENCODE_DB;
+    else process.env.OPENCODE_DB = previous;
     fs.rmSync(dir, { recursive: true, force: true });
   }
 });

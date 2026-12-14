@@ -228,7 +228,7 @@ export function integrationStatus(agentId, health) {
   const installed = !!health?.version;
   const configured = !!health?.ready;
   let trusted = "not-applicable";
-  if (agentId === "claude") trusted = extraOk(health, "turnweave plugin installed");
+  if (agentId === "claude") trusted = health?.turnweavePlugin ?? extraOk(health, "turnweave plugin installed");
   if (agentId === "codex") {
     const skill = extraOk(health, "$turnweave skill installed and current");
     const rule = extraOk(health, "turnweave allow-rule installed");
@@ -275,7 +275,7 @@ function probeSession(projectDir, agentId, state) {
       linked = true;
       ref = adapter.hydrate(projectDir, slot);
     } else {
-      ref = adapter.discover(projectDir);
+      ref = adapter.discover(projectDir, { allowServerFallback: false, timeout: 3000 });
     }
   } catch {
     ref = null;
@@ -325,7 +325,8 @@ function sessionLine(session) {
     case "readable":
       return {
         level: "ok",
-        text: `Session readable by this version of Turnweave${n == null ? "" : ` (${n} messages)`}`,
+        text: n === 0 ? "Session format recognized. No transferable messages found yet." :
+          `Session readable by this version of Turnweave${n == null ? "" : ` (${n} messages)`}`,
       };
     case "partial":
       return { level: "warn", text: session.malformed > 0
@@ -353,17 +354,24 @@ function sessionLine(session) {
 
 function render(r) {
   log(bold("Turnweave Doctor"));
+  const installed = AGENT_IDS.filter(id => r.agents[id].version);
+  log(`  ${installed.length}/${AGENT_IDS.length} agents installed. Run turnweave session to choose a saved conversation.`);
   for (const agentId of AGENT_IDS) {
     const a = r.agents[agentId];
     const adapter = adapterFor(agentId);
     log("");
     log(bold(adapter.displayName));
     row(!!a.version, `Installed: ${a.version ?? "not found"}`, a.installHint);
-    row(
-      a.auth.ok,
-      a.auth.ok ? `Authenticated${authLabel(a.auth)}` : "Not authenticated",
-      `sign in to ${adapter.displayName} (subscription, no API key)`
-    );
+    if (!a.version) {
+      if (a.session?.linked || a.session?.status !== "none") log(dim(`  · ${sessionLine(a.session).text}`));
+      continue;
+    }
+    if (a.auth.unknown) {
+      log(dim("  · Sign-in unverified. Run turnweave doctor --deep to test a real reply."));
+    } else {
+      row(a.auth.ok, a.auth.ok ? `Authenticated${authLabel(a.auth)}` : "Not authenticated",
+        `sign in to ${adapter.displayName}`);
+    }
     for (const extra of a.extras ?? []) {
       if (extra.info) rowInfo(extra.ok, extra.label);
       else row(extra.ok, extra.label, extra.fix);
@@ -417,9 +425,12 @@ function render(r) {
 
   log("");
   log(bold("Available routes"));
+  if (installed.length < 2) log(dim("  Install a second agent for handoffs. Same-agent resume is available through turnweave session."));
   for (const [route, info] of Object.entries(r.routes)) {
+    if (!route.split("->").every(id => installed.includes(id))) continue;
     const label = route.padEnd(18);
-    const note = info.configured ? dim(`  first switch: ${info.firstSwitch}`) : "";
+    const firstSwitch = info.firstSwitch === "official import unavailable" ? "text via turnweave session" : info.firstSwitch;
+    const note = info.configured ? dim(`  first switch: ${firstSwitch}`) : "";
     const warn = info.sessionWarning ? dim(`  ${info.sessionWarning}`) : "";
     log(`  ${label} ${info.configured ? OK + " CONFIGURED" : NONE + " " + info.status}${note}${warn}`);
   }
@@ -467,7 +478,7 @@ async function applyFixes(projectDir, r) {
         run("claude", ["plugin", "install", "codex@openai-codex"]);
       }
     }
-    if (!r.claude.turnweavePlugin && r.claude.version) {
+    if (!r.claude.turnweavePlugin && !r.claude.hookProblem && r.claude.version) {
       if (await yes(`Install the Turnweave Claude plugin from ${REPO_ROOT}?`)) {
         run("claude", ["plugin", "marketplace", "add", REPO_ROOT]);
         run("claude", ["plugin", "install", "turnweave@turnweave"]);

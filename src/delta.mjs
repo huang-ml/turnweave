@@ -1,6 +1,7 @@
 // Deterministic context-delta extraction. No LLM summarization calls in v0.1:
 // conversation truth comes from native session files, work truth from git.
 import { createHash } from "node:crypto";
+import { HOOK_KICKOFF } from "./agents/kickoff.mjs";
 import { tryExec, TurnweaveError, readTranscriptLines, transcriptRetentionBudget } from "./util.mjs";
 
 // There is no message cap and no per-message length here, deliberately, and this
@@ -648,6 +649,8 @@ export function isTurnweaveProtocolNoise(text) {
   const t = String(text);
   return (
     t.trim() === "[Request interrupted by user]" ||
+    t.trim() === HOOK_KICKOFF ||
+    t.trim() === "A Turnweave handoff has been delivered into this session. Read it and continue the work it describes." ||
     // The invocation itself, and only that. `$turnweave codex` is the user working
     // Turnweave; "$turnweave is returning an empty delta" is the user telling you
     // something, and a filter that eats it loses a real message with no trace,

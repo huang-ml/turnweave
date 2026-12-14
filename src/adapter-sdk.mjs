@@ -12,7 +12,7 @@ export function defineAdapter(adapter, apiVersion = ADAPTER_API_VERSION) {
   return Object.freeze({ apiVersion, adapter });
 }
 
-const RESERVED = new Set(["doctor", "verify", "eval", "release", "storage", "project", "status",
+const RESERVED = new Set(["doctor", "verify", "eval", "release", "storage", "project", "status", "session", "sessions",
   "clean", "inspect", "handoff", "lane", "unlink", "help", "version", "search", "artifact", "share", "adapters", "mcp", "watch"]);
 
 // Explicit configuration is permission to execute trusted local JS. Never

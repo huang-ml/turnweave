@@ -17,7 +17,7 @@ curl -fsSL https://raw.githubusercontent.com/huang-ml/turnweave/main/install.sh 
 For an npm installation, use Node.js 20 or later. Install the CLI and companion at the same version, from the same registry and in the same npm prefix.
 
 ```bash
-npm install --global turnweave@1.0.0 turnweave-mcp@1.0.0
+npm install --global turnweave@1.1.0 turnweave-mcp@1.1.0
 ```
 
 For GitHub Packages, use the [matching scoped packages](./getting-started.md). A source checkout already includes the companion after `npm ci --ignore-scripts`.

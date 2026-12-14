@@ -25,7 +25,7 @@ function* rolloutFiles() {
 const NATIVE_ID = /^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/i;
 
 function matchesRollout(meta, project, id) {
-  return Boolean(meta?.cwd && path.isAbsolute(meta.cwd) && path.resolve(meta.cwd) === project &&
+  return Boolean(!meta?.subagent && meta?.cwd && path.isAbsolute(meta.cwd) && path.resolve(meta.cwd) === project &&
     (!meta.id || !id || meta.id === id));
 }
 
@@ -106,7 +106,10 @@ export function projectSessions(projectDir, agent, wanted = null) {
 
 export function selectedProjectSession(projectDir, agent, id) {
   if (!NATIVE_ID.test(id)) throw new TurnweaveError("Use a full session UUID from 'turnweave sessions <agent>'.");
-  const matches = projectSessions(projectDir, agent, id);
+  return uniqueProjectSession(projectSessions(projectDir, agent, id), agent);
+}
+
+export function uniqueProjectSession(matches, agent) {
   if (matches.length !== 1) {
     throw new TurnweaveError("Could not identify exactly one matching session in this project.", {
       code: "TURNWEAVE_SESSION_NOT_IDENTIFIED", nextCommand: `turnweave sessions ${agent}`,
@@ -155,14 +158,18 @@ export function rolloutsForProjectSince(projectDir, sinceIso, { maxFiles = 300 }
   const out = [];
   let examined = 0;
   for (const { dir, f } of rolloutFiles()) {
-    // A partial list cannot establish that a candidate is unique.
+    const p = path.join(dir, f);
+    const stat = sessionFileStat(p);
+    if (!stat) throw incompleteDiscovery("A Codex session is not a regular file.");
+    // Old, untouched files cannot have been written by this launch. Count
+    // only plausible headers against the scan budget, even in a large home.
+    if (sinceIso && stat.mtimeMs < Date.parse(sinceIso) - 1000) continue;
     if (++examined > maxFiles) throw new TurnweaveError(
       "Codex session discovery reached its scan limit; no session was automatically linked. Hand off from inside the intended session.",
       { code: "TURNWEAVE_DISCOVERY_INCOMPLETE", operation: "discover started Codex session" }
     );
-    const p = path.join(dir, f);
-    if (!sessionFileStat(p)) throw incompleteDiscovery("A Codex session is not a regular file.");
     const meta = rolloutMeta(p);
+    if (meta?.subagent) continue;
     if (!meta?.cwd || !path.isAbsolute(meta.cwd)) throw incompleteDiscovery("A Codex session header could not be identified.");
     if (path.resolve(meta.cwd) !== want) continue;
     const id = threadIdFromFilename(f);
@@ -255,6 +262,7 @@ function rolloutMeta(file) {
         id: typeof payload.id === "string" && payload.id ? payload.id : null,
         cwd: typeof payload.cwd === "string" && payload.cwd ? payload.cwd : null,
         timestamp: typeof row.timestamp === "string" ? row.timestamp : null,
+        subagent: payload.source === "subagent" || Boolean(payload.source?.subagent),
       };
     }
     return null;

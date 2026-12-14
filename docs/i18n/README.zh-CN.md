@@ -4,7 +4,7 @@
 
 **在 Codex 中接着做 Claude Code 的任务，再把结果带回 Claude。** 每个智能体都有独立的会话、插件、凭据和权限。Turnweave 会传递下一个智能体需要的对话内容和决策。
 
-[1.0.0](https://github.com/huang-ml/turnweave/releases/tag/v1.0.0) · Claude Code · Codex · Grok · Antigravity · OpenCode
+[1.1.0](https://github.com/huang-ml/turnweave/releases/tag/v1.1.0) · Claude Code · Codex · Grok · Antigravity · OpenCode
 
 ## 安装
 
@@ -23,7 +23,7 @@ curl -fsSL https://raw.githubusercontent.com/huang-ml/turnweave/main/install.sh 
 CLI 需要 Node.js 18.18 或更高版本。
 
 ```bash
-npm install --global turnweave@1.0.0
+npm install --global turnweave@1.1.0
 turnweave --version
 ```
 
@@ -38,6 +38,18 @@ turnweave doctor
 在 `Available routes` 中找到 `claude->codex`。`CONFIGURED` 表示该路径已通过本地检查。`turnweave doctor --deep` 会向每个可用的智能体发送真实提问，可能会消耗使用额度。
 
 缺少插件或技能时，可能会显示 `NOT CONFIGURED`。此时仍可用 `--no-import --dry-run` 预览已保存的会话。
+
+## 交互式选择会话
+
+在最初启动会话的项目目录中运行以下命令。
+
+```bash
+turnweave session
+```
+
+运行 `turnweave session claude` 直接查看 Claude Code 会话。按 `/` 可按 ID、日期或 lane 筛选，按 `r` 刷新。首次切换到 Codex 时，如果两种方式均可用，按 `t` 可在导入历史记录和仅发送文本之间切换。
+
+使用 ↑/↓ 和 Enter 依次选择原来的智能体、会话和要接手的智能体。按 `p` 预览你的第一条消息，按 Esc 返回，按 `q` 退出。最后一次按 Enter 会启动所选智能体。
 
 ## 在 Codex 中接续已有会话
 

@@ -1,6 +1,8 @@
 // Codex adapter. Thin wrapper over the existing rollout discovery and parsing.
+import { HOOK_KICKOFF } from "./kickoff.mjs";
 import {
   findRolloutPath,
+  projectSessions,
   latestRolloutForProject,
   rolloutsForProjectSince,
   rolloutHeadHealth,
@@ -24,6 +26,7 @@ import {
 } from "../util.mjs";
 
 export const id = "codex";
+export const listProjectSessions = (projectDir, wanted) => projectSessions(projectDir, id, wanted);
 export const displayName = "Codex";
 export const TURNWEAVE_ALLOW_RULE = 'prefix_rule(pattern=["turnweave"], decision="allow")\n';
 
@@ -38,6 +41,7 @@ export function installedAllowRule() {
 export const injection = "prompt";
 
 export const conflictFlags = [
+  { flags: ["--worktree", "--cloud"], value: "none", why: "Turnweave tracks local sessions in the selected directory" },
   { flags: ["--last"], value: "none", why: "codex rejects --last together with the delta prompt" },
   { flags: ["-C", "--cd"], value: "required", why: "turnweave state belongs to this project directory" },
   { flags: ["--remote"], value: "required", why: "a remote session writes no local rollout to read" },
@@ -114,7 +118,7 @@ export function promptArgs(delta) {
  * once as a user message.
  */
 export function kickoffArgs() {
-  return ["--", "A Turnweave handoff has been delivered into this session. Read it and continue the work it describes."];
+  return ["--", HOOK_KICKOFF];
 }
 
 export function activitySince(ref, sinceIso) {

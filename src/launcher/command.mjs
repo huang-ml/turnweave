@@ -67,7 +67,7 @@ export function buildCommand(projectDir, s, agent, extra = []) {
       // delivered by a session that never received it. The launcher runs the
       // returned command and commits on its success.
       if (typeof adapter.preResume === "function") {
-        const pre = adapter.preResume(ref, delta);
+        const pre = adapter.preResume(ref, delta, projectDir);
         return pre ? { cmd, args, note, carries: inj, preResume: pre } : { cmd, args, note };
       }
       const carried = adapter.promptArgs(delta);
@@ -119,5 +119,5 @@ function readDelta(projectDir, inj) {
     log(`${WARN} Pending delta could not be read (${inj.deltaFile}); the agent starts without it.`);
     return null;
   }
-  return promptBody(delta, fullContextFor(projectDir, inj.deltaFile));
+  return promptBody(delta, fullContextFor(projectDir, inj.deltaFile), { pointerFirst: inj.agent === "antigravity" });
 }

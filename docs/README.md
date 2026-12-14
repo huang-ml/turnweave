@@ -13,6 +13,7 @@ Start with the [quick start](../README.md) or [hướng dẫn tiếng Việt](i1
 | Move selected context between machines | [Artifacts](site/artifacts.md) · [Sharing](site/sharing.md) · [Transport details](SHARING.md) |
 | Configure agents or read project state | [Configuration](site/configuration.md) · [MCP](site/mcp.md) |
 | Add support for another agent | [Adapters](site/adapters.md) · [Experimental adapters](site/experimental-adapters.md) · [Adapter SDK](ADAPTERS.md) |
+| Review the five built-in integrations | [Kết quả kiểm tra bằng tiếng Việt](AGENT-CHECKS.vi.md) |
 | Work on Turnweave | [Architecture](ARCHITECTURE.md) · [Development](DEVELOPMENT.md) · [Release checks](site/releasing.md) · [Changes](../CHANGELOG.md) |
 
 Run `turnweave --help` to see the commands and options supported by your installed version.

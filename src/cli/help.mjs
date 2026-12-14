@@ -78,9 +78,11 @@ ${cmd("context diff <from> <to>")}Compare project support. Add --prepared to com
 ${cont}Use --no-project to match a handoff without project instructions
 ${cmd("context sync <from> <to>")}Review a --skill NAME conversion. Add --apply to install Markdown
 ${cont}Use --json for machine-readable context reports
-${cmd("sessions <claude|codex> [--json]")}List project session IDs and modification times
+${cmd("session [agent] [--no-import]")}Pick a saved session and where to continue
+${cont}Use / to filter, p to preview and r to refresh
+${cmd("sessions <agent> [--json]")}List project session IDs and modification times
 ${cmd("handoff <agent> [flags]")}Prepare a handoff; --dry-run previews without changing state
-${cont}--from <agent> --session <uuid> selects a Claude or Codex session
+${cont}--from <agent> --session <id> selects an exact project session
 ${cont}--no-import seeds Codex from Claude text without the import plugin
 ${cont}--include-project uses --from and reads matching project instructions
 ${cont}--path FILE selects nested guidance and conditional rules (repeatable)

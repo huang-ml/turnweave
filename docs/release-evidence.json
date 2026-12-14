@@ -1,111 +1,128 @@
 {
-  "version": "1.0.0",
-  "baseTag": "v1.0.0-beta.1",
-  "baseCommit": "255e286242176e5ec476fbbc36d9591bb717ad95",
+  "version": "1.1.0",
+  "baseTag": "v1.0.0",
+  "baseCommit": "37e80b5ab2bc517eb368fffea3f4a928cac440d1",
   "entries": [
     {
-      "sha256": "2df145d24d3cf2c988140251d08774c8643447304e42583ec7bd20405d7ade8c",
+      "sha256": "ab20ed068c3d176607ece8c16990f2bee106145fe4858c22a11e4b4a38a69962",
       "files": [
-        "src/context/files.mjs",
-        "src/context/index.mjs",
-        "src/context/compatibility.mjs",
-        "src/context/instructions.mjs",
-        "src/cli/context.mjs",
+        "src/cli.mjs",
+        "src/cli/session.mjs",
+        "src/cli/picker.mjs",
+        "src/session-lane.mjs",
+        "src/launcher.mjs",
         "src/handoff/commit.mjs",
-        "src/delta.mjs",
-        "test/context.test.mjs"
+        "test/session-picker.test.mjs"
       ],
-      "rationale": "The snapshot is selected per route, matched by scope, compared by digest and budgeted independently from conversation history."
+      "rationale": "The terminal selects a project session and destination, then rechecks the lane before opening the native agent or preparing a switch."
     },
     {
-      "sha256": "897a83b7f19fd0a865a88029c46029d87d42e26d35c2d573f2e4b01bfe5a7417",
+      "sha256": "3eee312476b74bfb2c645e42c56ac263aeb8006e148673450f38612fca81708c",
       "files": [
-        "src/context/memory.mjs",
+        "src/sessions.mjs",
+        "src/discover.mjs",
         "src/agents/claude.mjs",
-        "src/handoff/selection.mjs",
-        "test/session-selection.test.mjs",
-        "test/context.test.mjs"
+        "src/agents/codex.mjs",
+        "src/agents/grok.mjs",
+        "src/agents/antigravity.mjs",
+        "src/agents/opencode.mjs",
+        "src/cli/handoff.mjs",
+        "src/handoff/selection.mjs"
       ],
-      "rationale": "The memory reader selects the shared repository or trusted configured directory and bounds startup snapshots with explicit additional notes."
+      "rationale": "All five adapters list project sessions. The shared index resolves exact IDs and the command exposes only metadata in JSON."
     },
     {
-      "sha256": "9ada7793ae0cb872080f213b22ca9a3992bcc7e531f1f7dd346401e95a550da5",
+      "sha256": "55d9c2dd7a365572643246f8006b64637e537b08fe41a50ad6c5f7ce1d0b2cba",
       "files": [
-        "src/handoff.mjs",
+        "src/cli/session.mjs",
+        "src/cli/picker.mjs",
+        "src/transfer.mjs",
+        "test/session-picker.test.mjs"
+      ],
+      "rationale": "The picker maps filtered rows to native IDs, reloads the list and offers text or official import only when applicable."
+    },
+    {
+      "sha256": "5af5f09e8cd3b78998c60cffa0acaa81eae7358ef727e4179d2e86238f7ca4d4",
+      "files": [
+        "src/agents/claude-hooks.mjs",
+        "src/agents/claude.mjs",
+        "src/agents/kickoff.mjs",
+        "src/delivery.mjs",
+        "src/launcher.mjs",
         "test/integration/claude-codex.mjs",
-        "docs/site/privacy.md",
-        "docs/ARCHITECTURE.md"
+        "test/kickoff.test.mjs"
       ],
-      "rationale": "The real helper fixture distinguishes current project text from tool output recorded before a file changed."
+      "rationale": "The picker checks for disabled hooks and existing installations. The real Claude plugin list verifies temporary loading. A kickoff alone cannot acknowledge delivery."
     },
     {
-      "sha256": "555898ab20075aee8c1d07046dad3654d1d475b13016800f59a88c71ce2009f8",
+      "sha256": "0bd83949a481dee0e144b1450a05c05dc1e58723a4653ede7bf53fbd82d57255",
       "files": [
-        "src/smoke.mjs",
+        "src/discover.mjs",
+        "src/agents/grok.mjs",
+        "src/agents/antigravity.mjs",
+        "src/launcher/link.mjs",
+        "src/agents/opencode.mjs",
+        "src/launcher/command.mjs",
+        "test/antigravity.test.mjs",
+        "test/opencode.test.mjs"
+      ],
+      "rationale": "The adapters filter worker and mismatched workspace evidence. OpenCode checks the stored session, message and text before committing its transaction."
+    },
+    {
+      "sha256": "2a5d39be8a0766531136892cd1c7de07dc3944ebf3bf03bbf4fdf58999057b2f",
+      "files": [
         "src/doctor.mjs",
-        "test/smoke.test.mjs",
         "docs/site/health-checks.md"
       ],
-      "rationale": "Real CLI responses are checked in a temporary directory. Tests cover prompt echoes, process failures, fixed diagnostics and cleanup."
+      "rationale": "The terminal displays routes between installed agents while the complete report remains available to scripts."
     },
     {
-      "sha256": "5bba527d1071f189704eb23f1b8b724f710cd044f25421c7f5efcf1eafaef132",
+      "sha256": "8219f7a798f8f944a76a60c41c97d383809aa688ee0057dd9de78b35bb3acaae",
       "files": [
-        "src/agents/grok.mjs",
-        "src/agents/grok-unified.mjs",
-        "src/handoff/sources.mjs",
-        "src/handoff/plan.mjs",
-        "src/handoff/selection.mjs",
-        "src/audit.mjs",
-        "test/grok-unified.test.mjs",
-        "docs/site/handoffs.md",
-        "docs/site/requirements.md"
+        "src/transfer.mjs",
+        "src/launcher.mjs",
+        "test/session-fixture.mjs",
+        "test/transfer.test.mjs"
       ],
-      "rationale": "Grok export is bound to the primary project and UUID, snapshots one parsed prefix and declares the missing audit and idle signals."
+      "rationale": "Import runs via process.execPath. The Claude child receives its runtime directory in PATH and the fixture starts without a system Node command."
     },
     {
-      "sha256": "65376524ea7f59c2fa2aea684b6ac7e5ee67ffc88416b35627a4febaea05c200",
+      "sha256": "77bf727eefec7d0a49f999c85917448bd621cd3b1a4f60811d79b3ac5b766e01",
       "files": [
-        "test/integration/public-tls.mjs"
+        "install.sh",
+        "test/installer.test.mjs",
+        "docs/site/getting-started.md"
       ],
-      "rationale": "Only transient startup failures can retry before an endpoint is assigned. All existing acceptance checks still run."
+      "rationale": "The installer verifies pinned npm and Node.js archives, stages upgrades and rolls back failed activation."
     },
     {
-      "sha256": "c30a66ae475d5da4d0d218ff8fc2c3730f786aabebb1aef1cf1bc0b6fa0b6889",
-      "files": [
-        "src/release-evidence.mjs",
-        "scripts/build-release.mjs",
-        "test/release-check.test.mjs",
-        ".github/workflows/ci.yml",
-        ".github/workflows/github-packages.yml",
-        "package.json",
-        "packages/mcp/package.json",
-        "plugin/.claude-plugin/plugin.json",
-        ".claude-plugin/marketplace.json"
-      ],
-      "rationale": "The stable profile verifies both release channels, the package pair, native import and the live gates. Temporary packing is independent of the publish dry-run flag."
-    },
-    {
-      "sha256": "5f9255d1cade38713cc974c8ff6bef121620ff399dd4f76fe86fdbe4ef1e442f",
+      "sha256": "dbea31b26abe058022e3b6be1478f1382e9434aa25e6c56a92824d55895256e0",
       "files": [
         "README.md",
-        "docs/site/project-context.md",
-        "docs/site/handoffs.md",
-        "docs/DEVELOPMENT.md",
-        "scripts/publish-docs.mjs",
-        "test/docs.test.mjs",
-        "docs/site/releasing.md",
+        "docs/i18n/README.vi.md",
         "docs/i18n/README.de.md",
+        "docs/i18n/README.tr.md",
         "docs/i18n/README.es.md",
         "docs/i18n/README.fr.md",
+        "docs/i18n/README.zh-CN.md",
         "docs/i18n/README.ja.md",
         "docs/i18n/README.ko.md",
         "docs/i18n/README.pt-BR.md",
-        "docs/i18n/README.tr.md",
-        "docs/i18n/README.vi.md",
-        "docs/i18n/README.zh-CN.md"
+        "docs/site/handoffs.md",
+        "docs/site/mcp.md",
+        "docs/site/health-checks.md"
       ],
-      "rationale": "Installation instructions and project context examples appear in all ten quick starts."
+      "rationale": "The quick starts and guides explain the interactive flow, manual preview, selected project files and the optional MCP companion."
+    },
+    {
+      "sha256": "62a3554fe03411093f32b485f07665f12b596ab055e87c1bdd910d318124d7e5",
+      "files": [
+        "test/session-routes.test.mjs",
+        "test/session-fixture.mjs",
+        "test/integration/installed-package.mjs",
+        "docs/AGENT-CHECKS.vi.md"
+      ],
+      "rationale": "The test matrix exercises every distinct source and target pair, checks one copy of the selected message and distinguishes simulated interfaces from real provider replies."
     }
   ]
 }

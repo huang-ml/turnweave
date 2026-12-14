@@ -17,6 +17,8 @@
 //   injection      "prompt" = delivered as an auto-submitted resume prompt
 //                  "hook"   = delivered through the agent's own session hook
 //   discover(projectDir)          -> SessionRef | null   (deterministic, no guessing)
+//   requireDeliveryStore()        -> throws if native delivery cannot proceed (optional)
+//   listProjectSessions(projectDir, wantedId?, linkedSessions?) -> SessionRef[] with updatedAt (optional)
 //   hydrate(projectDir, slot)     -> SessionRef | null   (rebuild from stored state)
 //   resumeCommand(ref, extraArgs) -> {cmd, args}
 //   startCommand(extraArgs)       -> {cmd, args}   (fresh session, no id yet)

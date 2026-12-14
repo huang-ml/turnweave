@@ -36,7 +36,7 @@ test("official transfer failures never print companion content and success requi
         try { console.log(JSON.stringify(transferClaudeSession('synthetic-transcript'))); }
         catch (error) { console.error(error.message); process.exit(error.expected ? 1 : 2); }
       `], { encoding: "utf8", timeout: 10000,
-        env: { ...process.env, TURNWEAVE_CODEX_COMPANION: companion, TURNWEAVE_DEBUG: "1" } });
+        env: { ...process.env, PATH: "", TURNWEAVE_CODEX_COMPANION: companion, TURNWEAVE_DEBUG: "1" } });
       assert.equal(result.status, scenario === "success" ? 0 : 1, result.stderr);
       assert.ok(!(result.stdout + result.stderr).includes(secret), `${scenario}: companion content must remain private`);
       if (scenario === "success") assert.equal(JSON.parse(result.stdout).threadId, "synthetic-thread");

@@ -5,6 +5,7 @@
 // Never SIGKILL the interactive agent. Never process-name matching. If idle is uncertain: tell the
 // user instead of terminating.
 import fs from "node:fs";
+import path from "node:path";
 import { isDeepStrictEqual } from "node:util";
 import { spawn, execFileSync } from "node:child_process";
 import {
@@ -12,6 +13,7 @@ import {
   safeCheckpointPath, recordLauncher, liveLaunchers, CONSUMED_SUFFIX, DEFAULT_LANE,
 } from "./state.mjs";
 import { adapterFor, AGENT_IDS } from "./agents/index.mjs";
+import { openSessionLane } from "./session-lane.mjs";
 import { filterAgentArgs, argumentSummary } from "./agentargs.mjs";
 import { resolveArgs, saveArgs, clearArgs, isDangerous } from "./config.mjs";
 import {
@@ -57,6 +59,9 @@ export async function runLoop(projectDir, startAgent = null, forward = []) {
   // overriding the on-disk default. It has already been validated to exist and made
   // the active lane by the CLI, so here it is only the pin.
   const workspace = laneWorkspace(projectDir, Array.isArray(forward) ? null : (forward?.lane ?? null));
+  if (forward?.sessionLane && (workspace.isolated || workspace.lane !== forward.sessionLane.name)) {
+    throw new TurnweaveError("The selected lane moved to another workspace. Run turnweave session again.");
+  }
   projectDir = workspace.projectDir;
   const wantLane = workspace.lane;
   let s = ensureState(projectDir);
@@ -64,6 +69,7 @@ export async function runLoop(projectDir, startAgent = null, forward = []) {
   // Command construction may read sessions or prepare native context. Protect
   // the lane before that work, not only immediately before spawning the agent.
   s = mutateProject(projectDir, disk => {
+    if (forward?.sessionLane) openSessionLane(disk, forward.sessionLane);
     if (!laneOf(disk, launcherLane)) throw new Error("The selected lane disappeared before launcher startup; nothing was launched.");
     recordLauncher(disk, process.pid, launcherLane);
   });
@@ -118,7 +124,10 @@ export async function runLoop(projectDir, startAgent = null, forward = []) {
     // the lane: a hook agent would otherwise begin an untracked, seedless one. The
     // session that won runs with the seed; reopen this terminal once it is up.
     let boundSeedThisLaunch = false;
-    if (s.pendingInjection?.seed && s.pendingInjection.agent == null && !agentSlot(s, agent).id) {
+    const freshSeed = s.pendingInjection?.seed && s.pendingInjection.agent == null && !agentSlot(s, agent).id;
+    const requiresStore = (freshSeed || s.pendingInjection?.agent === agent) && adapterFor(agent).requireDeliveryStore;
+    if (requiresStore) requiresStore();
+    if (freshSeed) {
       const won = bindSeed(projectDir, launcherLane, agent, hookDeliveryEligible(agent, agentSlot(s, agent)));
       if (!won) {
         log(`${WARN} Another session is opening the seeded lane '${launcherLane}' and took the seed.`);
@@ -129,6 +138,10 @@ export async function runLoop(projectDir, startAgent = null, forward = []) {
       s = loadPinned(projectDir);
     }
     const { cmd, args, note, carries, preResume, fabricatedId } = buildCommand(projectDir, s, agent, agentArgs[agent]);
+    if (requiresStore && !preResume) {
+      if (boundSeedThisLaunch) unbindSeed(projectDir, launcherLane, agent);
+      throw new TurnweaveError(`${adapterFor(agent).displayName} context is still pending. Check turnweave status before reopening.`);
+    }
     if (agentArgs[agent]?.length) {
       const armed = agentArgs[agent].filter(isDangerous);
       // Dim for ordinary flags, plain for the ones that change what the agent may
@@ -172,7 +185,8 @@ export async function runLoop(projectDir, startAgent = null, forward = []) {
       try {
         log(dim(`→ ${preResume.note}`));
         execFileSync(preResume.cmd, preResume.args, {
-          stdio: "ignore",
+          stdio: preResume.input === undefined ? "ignore" : ["pipe", "ignore", "ignore"],
+          input: preResume.input,
           cwd: projectDir,
           env: childEnv(launcherLane),
           timeout: preResume.timeout ?? 15000,
@@ -187,19 +201,14 @@ export async function runLoop(projectDir, startAgent = null, forward = []) {
         const detail = timedOut
           ? `${operation} timed out after ${preResume.timeout ?? 15000}ms`
           : `${operation} failed`;
-        log(`${WARN} ${detail}; it stays pending. Retry with: turnweave ${agent} --resume`);
+        log(`${WARN} ${detail}. Context stays pending. Retry with turnweave ${agent} --resume ${launcherLane}.`);
       }
-      if (injected && carries) commitDelivery(projectDir, carries);
-      // A fabricated session (OpenCode's first switch) has an id we minted rather
-      // than discovered, and no adoptStartedSession to find it. Link it here, on a
-      // successful write, so status/doctor/read-back see the session immediately
-      // and the next switch resumes it instead of minting another. The mark stays
-      // null so this session's first handoff carries from its start.
-      if (injected && fabricatedId) {
-        mutateState(projectDir, launcherLane, (st) => {
-          agentSlot(st, agent).set({ id: fabricatedId, transcriptPath: null });
-        });
+      if (!injected) return 1;
+      if (carries && !commitDelivery(projectDir, carries, fabricatedId)) {
+        log(`${WARN} Session state changed during delivery. Check turnweave status before reopening.`);
+        return 1;
       }
+      if (fabricatedId) s = loadPinned(projectDir);
     }
     // A session we are about to create belongs to this project, and until it is
     // written into state it cannot be resumed: `turnweave <agent>` would start fresh and
@@ -254,14 +263,14 @@ export async function runLoop(projectDir, startAgent = null, forward = []) {
     linker?.stop();
     // A short first session can finish before the linking poll. Delivery needs
     // its identity to read evidence, so settle linking before delivery, not after.
+    delivery?.stop();
+    process.removeListener("SIGTERM", termHandler);
     if (needsLink) linkStartedSession(projectDir, launcherLane, agent, startedAt, child.pid);
     // One last look before giving up on it. A short session — an agent that answered
     // and exited quickly — can finish between polls, and an uncommitted delta there
     // would be re-delivered on the next launch for no reason. If it still shows no
     // activity the delta stays pending on purpose: retryable beats lost.
     delivery?.settle();
-    delivery?.stop();
-    process.removeListener("SIGTERM", termHandler);
 
     if (exit.error) {
       // A seed belongs to whoever actually OPENS the lane. This agent never started,
@@ -282,10 +291,10 @@ export async function runLoop(projectDir, startAgent = null, forward = []) {
     // So the guess is checked rather than believed. Nothing is resent
     // automatically, because the next handoff supersedes this delta anyway; what
     // matters is that a delta which never arrived is never passed over quietly.
-    if (pendingBefore?.via === "hook" && pendingBefore.agent === agent && !deltaWasConsumed(projectDir, pendingBefore)) {
+    if (pendingBefore && (pendingBefore.via === "hook" || adapterFor(agent).injection === "hook") && !deltaWasConsumed(projectDir, pendingBefore)) {
       log(`${WARN} Hook delivery of the context for ${agent} could not be confirmed.`);
       log(dim(`  Run turnweave status and turnweave inspect to check pending context and stored evidence before retrying.`));
-      log(dim(`  Hooks may be untrusted, or checkpoint evidence may be missing or unreadable. Review Codex hooks with /hooks.`));
+      log(dim(`  Check the SessionStart hook in ${adapterFor(agent).displayName} with /hooks. Run turnweave doctor to check the installation.`));
     }
     // The agent's closing message is written after the handoff command runs, so
     // it is never in the delta the handoff produced. Now that the process has
@@ -377,9 +386,9 @@ function watchForDelivery(projectDir, agent, carries, baseline) {
     const slot = agentSlot(s, agent);
     if (!slot.id) return;
     if (baseline.id && baseline.id !== slot.id) return;
-    const ref = adapter.hydrate(projectDir, slot) ?? { id: slot.id, transcriptPath: slot.transcriptPath };
     let delivered = false;
     try {
+      const ref = adapter.hydrate(projectDir, slot) ?? { id: slot.id, transcriptPath: slot.transcriptPath };
       const activity = adapter.activitySince(ref, baseline.mark);
       // Explicit receipts may be independent of transcript quality. Otherwise
       // only a new assistant answer in a complete, unreplayed tail is evidence:
@@ -396,7 +405,11 @@ function watchForDelivery(projectDir, agent, carries, baseline) {
     }
   }
 
-  const timer = setInterval(check, POLL_MS * 4);
+  // A transient state read or lock error must not abandon the running child.
+  // The synchronous settle on exit still surfaces persistent errors.
+  const timer = setInterval(() => {
+    try { check(); } catch { /* retry at the next poll */ }
+  }, POLL_MS * 4);
   timer.unref?.();
   const stop = () => clearInterval(timer);
   return { stop, settle: check };
@@ -450,16 +463,20 @@ export function turnHasEnded(projectDir, s, agent, pending) {
  * Rename precedes the state write; a crash between them leaves pending state
  * whose consumed file is replayed on retry. This is not an exactly-once receipt.
  */
-function commitDelivery(projectDir, inj) {
-  if (!inj?.deltaFile) return;
-  return withProjectRuntimeLock(projectDir, () => commitDeliveryOwned(projectDir, inj));
+function commitDelivery(projectDir, inj, fabricatedId = null) {
+  if (!inj?.deltaFile) return false;
+  return withProjectRuntimeLock(projectDir, () => commitDeliveryOwned(projectDir, inj, fabricatedId));
 }
 
-function commitDeliveryOwned(projectDir, inj) {
+function commitDeliveryOwned(projectDir, inj, fabricatedId) {
+  let acknowledged = false;
   mutateState(projectDir, launcherLane, (st) => {
     // The child can answer after a replacement handoff or unlink changed state.
     // Its old observation cannot acknowledge that newer delivery or rewind marks.
     if (JSON.stringify(st.pendingInjection) !== JSON.stringify(inj)) return;
+    const slot = agentSlot(st, inj.agent);
+    if (inj.id && slot.id !== inj.id) return;
+    if (fabricatedId && slot.id && slot.id !== fabricatedId) return;
     requireClosingComplete(st.pendingInjection);
     const deltaPath = safeCheckpointPath(projectDir, inj.deltaFile);
     if (!deltaPath) return;
@@ -471,9 +488,13 @@ function commitDeliveryOwned(projectDir, inj) {
       try { readOwnedFile(deltaPath + CONSUMED_SUFFIX); }
       catch { return; }
     }
+    // The first native OpenCode ID and its delivery receipt are one state change.
+    if (fabricatedId) slot.set({ id: fabricatedId, transcriptPath: null });
     commitKnown(st, inj);
     st.pendingInjection = null;
+    acknowledged = true;
   });
+  return acknowledged;
 }
 
 /**
@@ -679,6 +700,12 @@ function waitForExit(child) {
 
 export function childEnv(lane = null, agent = null) {
   const env = { ...process.env };
+  // The curl installer can supply a private runtime. Claude's plugin hooks
+  // invoke "node" by name, even when the login shell has no Node installation.
+  const nodeDir = path.dirname(process.execPath);
+  if (agent === "claude" && !(env.PATH ?? "").split(path.delimiter).includes(nodeDir)) {
+    env.PATH = [env.PATH, nodeDir].filter(Boolean).join(path.delimiter);
+  }
   // OpenCode 1.18.31's updater can leave its package-manager probe alive after
   // the TUI exits. Keep managed sessions stable; update outside Turnweave.
   if (agent === "opencode") env.OPENCODE_DISABLE_AUTOUPDATE = "true";

@@ -14,20 +14,25 @@
 // one-line prompt opens the turn. Deliberately carrying no delta, so the handoff
 // cannot land in the conversation twice.
 import path from "node:path";
-import { latestClaudeTranscript, claudeTranscriptsSince } from "../discover.mjs";
+import { HOOK_KICKOFF } from "./kickoff.mjs";
+import { claudeHooks } from "./claude-hooks.mjs";
+import { latestClaudeTranscript, claudeTranscriptsSince, projectSessions } from "../discover.mjs";
 import { claudeMessagesSince, transcriptMark, markedTranscript } from "../delta.mjs";
 import { probeJsonl, probeWithActivity } from "../probe.mjs";
 import { tryExec, fileExists, readJson, readTranscriptLines, transcriptRetentionBudget, HOME, CLAUDE_DIR } from "../util.mjs";
 
 export const id = "claude";
+export const listProjectSessions = (projectDir, wanted) => projectSessions(projectDir, id, wanted);
 export const displayName = "Claude Code";
 export const injection = "hook";
 
 export { projectMemory } from "../context/memory.mjs";
 
 export const conflictFlags = [
+  { flags: ["-w", "--worktree"], value: "optional", why: "Turnweave tracks the current project directory" },
+  { flags: ["--background", "--bg"], value: "none", why: "Turnweave needs an interactive foreground session" },
   { flags: ["-c", "--continue"], value: "none", why: "Turnweave resumes the linked session" },
-  { flags: ["--resume"], value: "optional", why: "Turnweave supplies the linked session itself" },
+  { flags: ["-r", "--resume"], value: "optional", why: "Turnweave supplies the linked session itself" },
   { flags: ["--session-id"], value: "required", why: "Turnweave supplies the linked session itself" },
   { flags: ["--fork-session"], value: "none", why: "forking mints a new session id and breaks the link" },
   {
@@ -117,7 +122,7 @@ export function currentMark(ref) {
  * ones Turnweave starts.
  */
 export function kickoffArgs() {
-  return ["A Turnweave handoff has been delivered into this session. Read it and continue the work it describes."];
+  return [HOOK_KICKOFF];
 }
 
 /** A brand new session. Claude receives context through its hook, not a prompt. */
@@ -126,7 +131,7 @@ export function startCommand(extraArgs = []) {
 }
 
 /** What `turnweave doctor` needs to know about this agent. Never reads a secret. */
-export function health() {
+export function health(projectDir = process.cwd()) {
   const version = tryExec("claude", ["--version"]);
   const account = readJson(path.join(HOME, ".claude.json"))?.oauthAccount?.emailAddress ?? null;
   let auth = { ok: false, via: null, account: null };
@@ -137,16 +142,20 @@ export function health() {
   } else if (account) {
     auth = { ok: true, via: "oauth-account", account };
   }
-  const plugins = readJson(path.join(CLAUDE_DIR, "plugins", "installed_plugins.json"))?.plugins || {};
-  const turnweavePlugin = !!plugins["turnweave@turnweave"];
+  const hooks = claudeHooks(projectDir);
+  const turnweavePlugin = !!(hooks.installed || hooks.manual);
   return {
     version,
     auth,
+    turnweavePlugin,
+    hookProblem: hooks.problem,
     extras: [
       {
         ok: turnweavePlugin,
-        label: "turnweave plugin installed (provides /turnweave and the session hooks)",
-        fix: "turnweave doctor --fix",
+        label: hooks.problem ?? (hooks.manual && !hooks.installed ? "Turnweave SessionStart hook configured manually" :
+          turnweavePlugin ? "turnweave plugin installed (provides /turnweave and the session hooks)" :
+          "No installed Turnweave hook. The session picker can load the bundled plugin for one launch."),
+        fix: hooks.problem ? "check Claude settings" : "turnweave doctor --fix",
       },
     ],
     // Claude needs its plugin: without the hooks nothing records the session.

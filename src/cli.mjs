@@ -39,6 +39,11 @@ export async function main(argv) {
       return;
     }
     if (flags.has("--help") || cmd === "help") {
+      if (cmd === "session" || (cmd === "help" && args[1] === "session")) {
+        const { SESSION_HELP } = await import("./cli/session.mjs");
+        log(SESSION_HELP);
+        return;
+      }
       log(HELP);
       return;
     }
@@ -166,6 +171,11 @@ export async function main(argv) {
       return statusCommand(projectDir, commandOptions);
     case "inspect":
       return inspectCommand(projectDir, commandOptions);
+    case "session": {
+      const { sessionCommand } = await import("./cli/session.mjs");
+      process.exitCode = await sessionCommand(projectDir, commandOptions);
+      return;
+    }
     case "sessions":
       return sessionsCommand(projectDir, commandOptions);
     case "handoff":

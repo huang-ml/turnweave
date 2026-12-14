@@ -7,7 +7,7 @@ export const REQUIRED_OPERATIONS = Object.freeze([
 ]);
 const OPTIONAL_OPERATIONS = [
   "promptArgs", "kickoffArgs", "refById", "preResume", "fabricateSession",
-  "evaluationCommand", "evaluationUsage", "snapshotSource",
+  "evaluationCommand", "evaluationUsage", "snapshotSource", "listProjectSessions", "requireDeliveryStore",
 ];
 export const RECORD_FIELDS = Object.freeze([
   "commands", "commandArgs", "outcome", "exitCode", "duration", "filesRead",
@@ -73,6 +73,7 @@ const commandResult = (value) => value && typeof value === "object" && !Array.is
 const sessionResult = (value) => value && typeof value === "object" && !Array.isArray(value) && text(value.id) &&
   ["transcriptPath", "eventsPath"].every((key) => value[key] == null || text(value[key]));
 const preparationResult = (value) => commandResult(value) &&
+  (value.input === undefined || text(value.input)) &&
   (value.timeout === undefined || (Number.isSafeInteger(value.timeout) && value.timeout > 0)) &&
   ["note", "operation"].every((key) => value[key] === undefined || text(value[key]));
 const count = (value) => Number.isSafeInteger(value) && value >= 0;
@@ -95,7 +96,7 @@ export function validateAdapterResult(id, operation, result) {
     if (!strings(result)) fail();
   } else if (SESSION_OPERATIONS.includes(operation)) {
     if (result !== null && !sessionResult(result)) fail();
-  } else if (operation === "adoptStartedSession") {
+  } else if (operation === "adoptStartedSession" || operation === "listProjectSessions") {
     if (!Array.isArray(result) || !Array.from(result).every(sessionResult)) fail();
   } else if (operation === "preResume") {
     if (result !== null && !preparationResult(result)) fail();
@@ -148,7 +149,7 @@ export function validateAdapterResult(id, operation, result) {
 function checkedAdapter(adapter) {
   const view = { ...adapter };
   for (const operation of [...COMMAND_OPERATIONS, ...ARG_OPERATIONS, ...SESSION_OPERATIONS,
-    ...REPORT_OPERATIONS, "adoptStartedSession", "preResume", "fabricateSession", "activitySince"]) {
+    ...REPORT_OPERATIONS, "adoptStartedSession", "listProjectSessions", "preResume", "fabricateSession", "activitySince"]) {
     if (typeof adapter[operation] !== "function") continue;
     view[operation] = (...args) => validateAdapterResult(adapter.id, operation, adapter[operation](...args));
   }

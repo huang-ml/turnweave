@@ -41,8 +41,15 @@ try {
   run("codex", "--version");
   run("claude", "plugin", "validate", path.join(repo, "plugin"));
   run("claude", "plugin", "validate", path.join(repo, ".claude-plugin", "marketplace.json"));
+  const { claudeHooks } = await import("../../src/agents/claude-hooks.mjs");
+  const { pluginDir } = claudeHooks(cwd);
+  assert.equal(pluginDir, path.join(repo, "plugin"));
+  const localPlugins = JSON.parse(execFileSync("claude", ["--plugin-dir", pluginDir, "plugin", "list", "--json"],
+    { cwd, encoding: "utf8", timeout: 30000 }));
+  assert.ok(localPlugins.some(p => p.scope === "session" && p.enabled && p.installPath === pluginDir));
   run("claude", "plugin", "marketplace", "add", repo);
   run("claude", "plugin", "install", "turnweave@turnweave");
+  assert.equal(claudeHooks(cwd).installed, true);
 
   const { claudeProjectDir } = await import("../../src/util.mjs");
   const { handoff } = await import("../../src/handoff.mjs");

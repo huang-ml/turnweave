@@ -35,6 +35,7 @@ test("a hook-injecting agent is given a turn to open when a handoff is waiting",
   const prompt = args.at(-1);
   assert.ok(typeof prompt === "string" && prompt.length > 0, "expected an opening prompt");
   assert.match(prompt, /handoff/i);
+  assert.match(prompt, /no new handoff, stop/);
 });
 
 test("the opening prompt carries no delta, because the hook already delivered it", () => {
@@ -72,7 +73,7 @@ test("the prompt-injecting path is untouched, so nothing is delivered twice", ()
   s.pendingInjection = { agent: "codex", id: "thread-9", via: "prompt" };
 
   const { args } = buildCommand(dir, s, "codex");
-  assert.ok(!args.includes("A Turnweave handoff has been delivered into this session. Read it and continue the work it describes."));
+  assert.ok(!args.includes("Continue from the new Turnweave handoff in this turn. If the hook supplied no new handoff, stop and tell the user to check turnweave status."));
 });
 
 test("a prompt-injecting Codex session gets a kickoff when its context arrived by hook", () => {
@@ -85,6 +86,13 @@ test("a prompt-injecting Codex session gets a kickoff when its context arrived b
   assert.deepEqual(args.slice(0, 2), ["resume", "thread-9"]);
   assert.deepEqual(args.slice(2), [
     "--",
-    "A Turnweave handoff has been delivered into this session. Read it and continue the work it describes.",
+    "Continue from the new Turnweave handoff in this turn. If the hook supplied no new handoff, stop and tell the user to check turnweave status.",
   ]);
+});
+
+test("a generated kickoff does not become the user's first message on the return trip", async () => {
+  const { isTurnweaveProtocolNoise } = await import("../src/delta.mjs");
+  const { args } = buildCommand(project(), stateWith({ agent: "claude", id: "sess-1", via: "hook" }), "claude");
+  assert.equal(isTurnweaveProtocolNoise(args.at(-1)), true);
+  assert.equal(isTurnweaveProtocolNoise("Why did I see " + args.at(-1)), false);
 });

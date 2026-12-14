@@ -40,6 +40,7 @@ export const conflictFlags = [
   { flags: ["-c", "--continue"], value: "none", why: "Turnweave resumes the linked session" },
   { flags: ["-r", "--resume"], value: "optional", why: "Turnweave supplies the linked session itself" },
   { flags: ["-s", "--session-id"], value: "required", why: "Turnweave supplies the linked session itself" },
+  { flags: ["--restore-code"], value: "none", why: "resuming through Turnweave must leave the working tree in place" },
   { flags: ["--fork-session"], value: "none", why: "forking mints a new session id and breaks the link" },
   { flags: ["--cwd"], value: "required", why: "turnweave state belongs to this project directory" },
   { flags: ["-p", "--single"], value: "optional", why: "the launcher runs the interactive TUI" },
@@ -55,8 +56,7 @@ function sessionsRoot(projectDir) {
   return path.join(grokHome(), "sessions", projectDirKey(projectDir));
 }
 
-/** Newest Grok session for this project, or null. Deterministic: no cwd guessing. */
-export function discover(projectDir) {
+function candidates(projectDir, exact) {
   const root = sessionsRoot(projectDir);
   let entries;
   try {
@@ -68,11 +68,24 @@ export function discover(projectDir) {
     if (!e.isDirectory()) continue;
     const dir = path.join(root, e.name);
     const summary = readJson(path.join(dir, "summary.json"));
-    if (!summary?.info?.id) continue;
+    if (typeof summary?.info?.id !== "string" || !summary.info.id) continue;
     // Trust the recorded cwd over the directory name.
+    if (exact && (summary.info.id !== e.name || typeof summary.info.cwd !== "string" ||
+        !path.isAbsolute(summary.info.cwd))) continue;
+    if (summary.info.cwd && typeof summary.info.cwd !== "string") continue;
     if (summary.info.cwd && path.resolve(summary.info.cwd) !== path.resolve(projectDir)) continue;
     if (!modernIds.has(summary.info.id)) found.push({ ...refFor(dir, summary.info.id), updatedAt: summary.updated_at ?? null });
   }
+  return found;
+}
+
+export function listProjectSessions(projectDir) {
+  return candidates(projectDir, true);
+}
+
+/** Newest Grok session for this project, or null. */
+export function discover(projectDir) {
+  const found = candidates(projectDir, false);
   if (!found.length) return null;
   found.sort((a, b) => String(b.updatedAt ?? "").localeCompare(String(a.updatedAt ?? "")));
   // The cwd match is exact, so a single candidate is a certainty; several mean the
@@ -244,7 +257,9 @@ export function adoptStartedSession(projectDir, { startedAt, childPid } = {}) {
     entries = [];
   }
   const inProject = (Array.isArray(entries) ? entries : []).filter(
-    (e) => e?.session_id && e.cwd && path.resolve(e.cwd) === want && (!startedAt || !e.opened_at || e.opened_at >= startedAt)
+    (e) => typeof e?.session_id === "string" && /^[a-z0-9][a-z0-9_.-]{0,127}$/i.test(e.session_id) &&
+      typeof e.cwd === "string" && path.isAbsolute(e.cwd) && path.resolve(e.cwd) === want &&
+      (!startedAt || Date.parse(e.opened_at) >= Date.parse(startedAt) || (!e.opened_at && childPid && e.pid === childPid))
   );
   // Our own child is unambiguous; fall back to project+time only when the pid
   // does not appear (a Grok that re-execs, or an older CLI with no registry).
@@ -256,7 +271,7 @@ export function adoptStartedSession(projectDir, { startedAt, childPid } = {}) {
   // it identifies our child perfectly while it runs and tells us nothing once it
   // has exited, which is exactly why linking happens in both phases. After exit
   // the evidence left on disk is the session directory's own start time.
-  const unified = unifiedSessions(projectDir).filter(ref => !startedAt || ref.createdAt >= startedAt);
+  const unified = unifiedSessions(projectDir).filter(ref => !startedAt || Date.parse(ref.createdAt) >= Date.parse(startedAt));
   const seen = new Set(unified.map(ref => ref.id));
   return [...unified, ...sessionsStartedSince(projectDir, startedAt).filter(ref => !seen.has(ref.id))];
 }
@@ -275,10 +290,10 @@ function sessionsStartedSince(projectDir, startedAt) {
     if (!e.isDirectory()) continue;
     const dir = path.join(root, e.name);
     const summary = readJson(path.join(dir, "summary.json"));
-    if (!summary?.info?.id) continue;
-    if (summary.info.cwd && path.resolve(summary.info.cwd) !== path.resolve(projectDir)) continue;
+    if (summary?.info?.id !== e.name || typeof summary.info.cwd !== "string") continue;
+    if (!path.isAbsolute(summary.info.cwd) || path.resolve(summary.info.cwd) !== path.resolve(projectDir)) continue;
     const started = summary.created_at ?? summary.info?.created_at ?? null;
-    if (startedAt && started && started < startedAt) continue;
+    if (startedAt && started && !(Date.parse(started) >= Date.parse(startedAt))) continue;
     if (startedAt && !started) {
       // No recorded start: fall back to when the directory itself appeared.
       let birth = 0;

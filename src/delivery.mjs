@@ -86,13 +86,16 @@ const HOOK_SEEN_MAX_AGE_MS = 30 * 24 * 60 * 60 * 1000;
  */
 export function hookDeliveryEligible(agent, slot, now = Date.now()) {
   const adapter = adapterFor(agent);
+  // A hook-only agent always takes this route, including its first session.
+  // Recent evidence is required only when changing a prompt agent to hooks.
+  if (adapter?.injection === "hook") return true;
   if (!adapter?.installedHooks) return false;
   const { missing } = adapter.installedHooks();
   if (missing.length) return false;
 
   const seen = slot?.hookSeen ? Date.parse(slot.hookSeen) : NaN;
   if (!Number.isFinite(seen)) return false;
-  return now - seen <= HOOK_SEEN_MAX_AGE_MS;
+  return seen <= now && now - seen <= HOOK_SEEN_MAX_AGE_MS;
 }
 
 /**
@@ -105,8 +108,8 @@ export function hookBody(delta, fullContextRel) {
 }
 
 /** The same rule for the other road, against a limit the operating system sets. */
-export function promptBody(delta, fullContextRel) {
-  return fit(delta, fullContextRel, PROMPT_DELTA_BYTES, "[trimmed to fit a command-line prompt]");
+export function promptBody(delta, fullContextRel, { pointerFirst = false } = {}) {
+  return fit(delta, fullContextRel, PROMPT_DELTA_BYTES, "[trimmed to fit a command-line prompt]", pointerFirst);
 }
 
 /** Read-only diagnostics: report evidence without exposing paths or transcript text. */
@@ -191,10 +194,13 @@ export function deliverableBudget(road, fullContextRel, displayName = null) {
   );
 }
 
-function fit(delta, fullContextRel, limit, markerText) {
+function fit(delta, fullContextRel, limit, markerText, pointerFirst = false) {
   const pointer = untrimmedPointer(fullContextRel);
+  // Antigravity can truncate a recorded input after 4 KB. Put its checkpoint
+  // at the beginning without changing the byte budget or the trust frame.
+  const frame = text => frameHandoffRecords(pointerFirst && pointer ? pointer.trimStart() + "\n\n" + text : text + pointer);
   if (Buffer.byteLength(delta) + Buffer.byteLength(pointer) + FRAME_BYTES <= limit) {
-    return frameHandoffRecords(delta + pointer);
+    return frame(delta);
   }
 
   // Everything that will still be there after the cut has to come out of the
@@ -206,7 +212,7 @@ function fit(delta, fullContextRel, limit, markerText) {
   let cut = sliceUtf8Start(delta, budget);
   const lastBreak = cut.lastIndexOf("\n");
   if (lastBreak > budget / 2) cut = cut.slice(0, lastBreak);
-  return frameHandoffRecords(`${cut}${marker}${pointer}`);
+  return frame(cut + marker);
 }
 
 /** The full context checkpoint written beside a delta, if it is still on disk.

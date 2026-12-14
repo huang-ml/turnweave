@@ -4,7 +4,7 @@
 
 **Claude Code’da başladığınız işi Codex’te sürdürün ve sonucu Claude’a geri taşıyın.** Her ajan kendi oturumunu, eklentilerini, kimlik bilgilerini ve izinlerini korur. Turnweave bir sonraki ajanın ihtiyaç duyduğu konuşmaları ve kararları aktarır.
 
-[1.0.0](https://github.com/huang-ml/turnweave/releases/tag/v1.0.0) · Claude Code · Codex · Grok · Antigravity · OpenCode
+[1.1.0](https://github.com/huang-ml/turnweave/releases/tag/v1.1.0) · Claude Code · Codex · Grok · Antigravity · OpenCode
 
 ## Kurulum
 
@@ -23,7 +23,7 @@ Betik, `sudo` kullanmadan komutu `~/.local/bin` dizinine kurar ve gerekirse Turn
 CLI için Node.js 18.18 veya üzeri gerekir.
 
 ```bash
-npm install --global turnweave@1.0.0
+npm install --global turnweave@1.1.0
 turnweave --version
 ```
 
@@ -38,6 +38,18 @@ turnweave doctor
 `Available routes` altında `claude->codex` satırına bakın. `CONFIGURED` bu geçişin yerel kontrollerden geçtiğini gösterir. `turnweave doctor --deep` kullanılabilir her ajana gerçek bir soru gönderir ve kotanızdan harcayabilir.
 
 Bir eklenti veya beceri eksikse `NOT CONFIGURED` görebilirsiniz. Bu durumda da `--no-import --dry-run` ile kayıtlı oturumu önizleyebilirsiniz.
+
+## Etkileşimli oturum seçimi
+
+Oturumu başlattığınız dizinde şu komutu çalıştırın.
+
+```bash
+turnweave session
+```
+
+`turnweave session claude` ile doğrudan Claude Code oturumlarını açın. Kimliğe, tarihe veya lane adına göre filtrelemek için `/`, listeyi yenilemek için `r` tuşuna basın. Codex’e ilk geçişte iki seçenek de mevcutsa `t` ile geçmişi içe aktarma ve yalnızca metin gönderme arasında geçiş yapabilirsiniz.
+
+↑/↓ ve Enter ile sırasıyla ilk ajanı, oturumu ve devam etmek istediğiniz ajanı seçin. İlk mesajınızı görmek için `p`, geri dönmek için Esc, çıkmak için `q` tuşuna basın. Son kez Enter tuşuna bastığınızda ajan başlar.
 
 ## Kayıtlı bir oturumu Codex’te sürdürme
 

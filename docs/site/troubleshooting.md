@@ -1,6 +1,24 @@
-> The three failures people actually hit, and what the tool does not do yet.
+> Recover an interrupted handoff, check the runtime for Claude hooks and understand current limitations.
 
 # When something goes wrong
+
+## Claude reports `/bin/sh: node: not found`
+
+The shell running a Claude hook could not find Node.js. With the default curl installation, Turnweave can use its own runtime even when your shell cannot find `node`. In a terminal where you start Claude directly, check the private runtime and add it to the current shell if present.
+
+```bash
+if [ -x "$HOME/.local/lib/turnweave/node" ]; then
+  export PATH="$HOME/.local/lib/turnweave:$PATH"
+fi
+node --version
+turnweave doctor
+```
+
+If Node.js is still missing, install a supported runtime or use the directory for your custom install prefix. Restart Claude from this terminal. The Turnweave launcher adds the runtime directory for Claude children automatically. It cannot change a shell or Claude session that was already running.
+
+## The Claude session is missing from Codex
+
+Codex lists its own conversations. Run `turnweave session claude` from the directory where the Claude conversation started, choose the session and select Codex. The first transfer can import the history or send extracted text. A session with no user or assistant text cannot supply a conversation yet. Try a message in Claude and press `r` to reload. See [Handoffs](./handoffs.md) for the manual workflow.
 
 ## An agent crashed or ran out of quota before handing off
 

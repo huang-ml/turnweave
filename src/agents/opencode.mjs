@@ -111,13 +111,16 @@ function exportSession(sessionId, { snapshot = false } = {}) {
  * CLI has no such split brain. The server path stays only as a fallback, and
  * every probe inside it is bounded so a timeout takes its server down with it.
  */
-function listSessions({ allowServerFallback = true, timeout = 10000 } = {}) {
+function listSessions({ allowServerFallback = true, timeout = 10000, strict = false } = {}) {
   let raw;
   try {
     raw = execFileSync("opencode", ["session", "list", "--format", "json"], {
       encoding: "utf8", timeout, killSignal: "SIGKILL", stdio: ["ignore", "pipe", "ignore"],
+      maxBuffer: 16 * 1024 * 1024, env: { ...process.env, OPENCODE_DISABLE_AUTOUPDATE: "true" },
     }).trim();
   } catch (error) {
+    if (strict) throw new TurnweaveError(error.code === "ENOENT" ? "Install opencode to list saved sessions." :
+      "OpenCode could not list sessions. Check opencode session list --format json.");
     // The server uses the same executable; absence cannot be repaired by polling.
     if (error.code === "ENOENT") return [];
   }
@@ -132,6 +135,7 @@ function listSessions({ allowServerFallback = true, timeout = 10000 } = {}) {
       }
     }
   }
+  if (strict && raw) throw new TurnweaveError("OpenCode returned an unrecognized session list. Check turnweave doctor.");
   return allowServerFallback ? listSessionsViaServer(timeout) : [];
 }
 
@@ -237,20 +241,26 @@ export function selectDiscovered(sessions, touchedIds) {
   return asRef(sessions[0], false);
 }
 
-/**
- * OpenCode records the project directory in each session. Returns the session to
- * link whose directory matches, preferring one Turnweave manages when a busy
- * directory holds more than one, or null when none match.
- */
-export function discover(projectDir, { allowServerFallback = true, timeout = 10000 } = {}) {
+function projectCandidates(projectDir, options) {
   const want = path.resolve(projectDir);
-  const sessions = listSessions({ allowServerFallback, timeout })
+  return listSessions(options)
     .filter((s) => {
-      if (!s?.id) return false;
+      if (typeof s?.id !== "string" || !s.id) return false;
       const dir = s?.location?.directory ?? s?.directory;
-      return dir && path.resolve(dir) === want;
+      return typeof dir === "string" && path.isAbsolute(dir) && path.resolve(dir) === want;
     })
     .sort((a, b) => (b.time?.updated ?? b.updated ?? 0) - (a.time?.updated ?? a.updated ?? 0));
+}
+
+export function listProjectSessions(projectDir) {
+  return projectCandidates(projectDir, { allowServerFallback: false, strict: true }).map(s => ({
+    id: s.id, transcriptPath: null, updatedAt: s.time?.updated ?? s.updated ?? null,
+  }));
+}
+
+/** Prefer a Turnweave-managed session only during automatic discovery. */
+export function discover(projectDir, { allowServerFallback = true, timeout = 10000 } = {}) {
+  const sessions = projectCandidates(projectDir, { allowServerFallback, timeout });
   // Only reach into the store to tell turnweave sessions apart when the directory is
   // actually ambiguous; a single (or no) candidate never needs it.
   const touched = sessions.length > 1 ? turnweaveTouchedSessionIds() : new Set();
@@ -272,8 +282,8 @@ export function resumeCommand(ref, extraArgs = []) {
 
 // One single-quoted SQLite string literal. Doubling the quote is the whole of
 // SQLite's literal escaping, so this is safe against the delta's content; it is
-// not a general shell escape, and the value only ever reaches sqlite3 as one argv
-// element, never a shell.
+// not a shell escape. Feed the transaction over stdin so even large deltas
+// stay out of process arguments and cannot breach per-argument size limits.
 function sqlStr(s) {
   return `'${String(s).replace(/'/g, "''")}'`;
 }
@@ -294,15 +304,16 @@ function sqlStr(s) {
 // transaction of their own, so both `injectionSql` (message into an existing
 // session) and `fabricateSession` (session + message together) can wrap them in
 // one BEGIN/COMMIT with whatever else they insert.
-function messagePartInserts(sessionId, delta, now) {
+function messagePartInserts(sessionId, delta, now, projectDir) {
   const key = createHash("sha1").update(`${sessionId}\n${delta}`).digest("hex").slice(0, 16);
   const msgId = `msg_turnweave_${key}`;
   const partId = `part_turnweave_${key}`;
+  const cwd = projectDir ?? process.cwd();
   const messageData = JSON.stringify({
     role: "user",
     mode: "build",
     agent: "build",
-    path: { cwd: process.cwd(), root: process.cwd() },
+    path: { cwd, root: cwd },
     cost: 0,
     tokens: { input: 0, output: 0, reasoning: 0, cache: { read: 0, write: 0 } },
     time: { created: now },
@@ -310,12 +321,23 @@ function messagePartInserts(sessionId, delta, now) {
   const partData = JSON.stringify({ type: "text", text: delta, time: { start: now, end: now } });
   return (
     `INSERT OR IGNORE INTO message (id, session_id, time_created, time_updated, data) VALUES (${sqlStr(msgId)}, ${sqlStr(sessionId)}, ${now}, ${now}, ${sqlStr(messageData)});\n` +
-    `INSERT OR IGNORE INTO part (id, message_id, session_id, time_created, time_updated, data) VALUES (${sqlStr(partId)}, ${sqlStr(msgId)}, ${sqlStr(sessionId)}, ${now}, ${now}, ${sqlStr(partData)});\n`
+    `INSERT OR IGNORE INTO part (id, message_id, session_id, time_created, time_updated, data) VALUES (${sqlStr(partId)}, ${sqlStr(msgId)}, ${sqlStr(sessionId)}, ${now}, ${now}, ${sqlStr(partData)});\n` +
+    // OR IGNORE alone cannot distinguish a retry from a rejected insert.
+    // Check the actual rows and project before allowing COMMIT.
+    "CREATE TEMP TABLE turnweave_receipt (ok INTEGER CHECK(ok = 1));\n" +
+    `INSERT INTO turnweave_receipt SELECT EXISTS(
+      SELECT 1 FROM session s JOIN message m ON m.session_id=s.id
+      JOIN part p ON p.session_id=s.id AND p.message_id=m.id
+      WHERE s.id=${sqlStr(sessionId)} ${projectDir ? "AND s.directory=" + sqlStr(projectDir) : ""}
+      AND m.id=${sqlStr(msgId)} AND p.id=${sqlStr(partId)}
+      AND json_extract(m.data, '$.role')='user' AND json_extract(p.data, '$.type')='text'
+      AND json_extract(p.data, '$.text')=json_extract(${sqlStr(partData)}, '$.text')
+    );\nDROP TABLE turnweave_receipt;\n`
   );
 }
 
-export function injectionSql(sessionId, delta, now) {
-  return "BEGIN;\n" + messagePartInserts(sessionId, delta, now) + "COMMIT;";
+export function injectionSql(sessionId, delta, now, projectDir = null) {
+  return "BEGIN;\n" + messagePartInserts(sessionId, delta, now, projectDir) + "COMMIT;";
 }
 
 // The version string OpenCode stamps every session with. Read from the live CLI
@@ -367,12 +389,13 @@ export function fabricateSession(projectDir, delta, now = Date.now()) {
     "INSERT OR IGNORE INTO session (id, project_id, slug, directory, title, version, time_created, time_updated) VALUES (" +
     `${sqlStr(id)}, COALESCE((SELECT id FROM project WHERE worktree = ${sqlStr(dir)}), 'global'), ` +
     `${sqlStr(slug)}, ${sqlStr(dir)}, ${sqlStr("Context turnweave handoff")}, ${versionExpr}, ${now}, ${now});\n`;
-  const sql = "BEGIN;\n" + sessionInsert + messagePartInserts(id, delta, now) + "COMMIT;";
+  const sql = "BEGIN;\n" + sessionInsert + messagePartInserts(id, delta, now, dir) + "COMMIT;";
   return {
     id,
     preResume: {
       cmd: "sqlite3",
-      args: [dbPath, sql],
+      args: ["-batch", "-bail", dbPath],
+      input: sql,
       note: "Creating an OpenCode session and injecting the handoff into it (authless)…",
       operation: "OpenCode session creation and context injection",
       timeout: SQLITE_OPERATION_TIMEOUT_MS,
@@ -396,17 +419,33 @@ export function fabricateSession(projectDir, delta, now = Date.now()) {
  * being authless; a schema change in OpenCode is what would break it, and the
  * tests pin the columns this depends on.
  */
-export function preResume(ref, delta) {
+export function preResume(ref, delta, projectDir = process.cwd()) {
   if (!ref?.id || !delta) return null;
   const dbPath = databasePath();
   if (!fileExists(dbPath)) return null;
   return {
     cmd: "sqlite3",
-    args: [dbPath, injectionSql(ref.id, delta, Date.now())],
+    args: ["-batch", "-bail", dbPath],
+    input: injectionSql(ref.id, delta, Date.now(), path.resolve(projectDir)),
     note: "Injecting context into OpenCode's session store (authless)…",
     operation: "OpenCode context injection",
     timeout: SQLITE_OPERATION_TIMEOUT_MS,
   };
+}
+
+// Only prepare the store once the user has chosen an actual transfer.
+export function requireDeliveryStore() {
+  if (!tryExec("sqlite3", ["--version"], { timeout: 2000 })) {
+    throw new TurnweaveError("OpenCode delivery needs sqlite3. Install sqlite3 and retry the handoff.");
+  }
+  let check = schemaHealth();
+  if (check.status === "none") {
+    listSessions({ allowServerFallback: false, strict: true });
+    check = schemaHealth();
+  }
+  if (check.status !== "compatible") {
+    throw new TurnweaveError("Cannot confirm a compatible OpenCode store. Open OpenCode once and check turnweave doctor.");
+  }
 }
 
 export function startCommand(extraArgs = []) {
@@ -585,7 +624,7 @@ export function parseProbe(ref) {
 }
 
 export function discoveryProbe() {
-  const sessions = listSessions();
+  const sessions = listSessions({ allowServerFallback: false, timeout: 2500 });
   if (!sessions.length) return { status: "none", examined: 0, recognised: 0 };
   const recognised = sessions.filter((s) => s?.id && (s?.location?.directory ?? s?.directory)).length;
   return {
@@ -599,48 +638,38 @@ export function discoveryProbe() {
  * Adopt a session that was started outside Turnweave.
  */
 export function adoptStartedSession(projectDir, { startedAt } = {}) {
-  const want = path.resolve(projectDir);
   const since = startedAt ? Date.parse(startedAt) : 0;
-  return listSessions()
-    .filter((s) => {
-      if (!s?.id) return false;
-      const dir = s?.location?.directory ?? s?.directory;
-      if (!dir || path.resolve(dir) !== want) return false;
-      const created = s.time?.created ?? s.created;
-      if (since && created && created < since) return false;
-      return true;
-    })
-    .sort((a, b) => (b.time?.updated ?? b.updated ?? 0) - (a.time?.updated ?? a.updated ?? 0))
-    .map((s) => ({ id: s.id, transcriptPath: null }));
+  return projectCandidates(projectDir, { allowServerFallback: false, timeout: 2500 })
+    .filter(s => !startedAt || Number(s.time?.created ?? s.created) >= since)
+    .map(s => ({ id: s.id, transcriptPath: null }));
 }
 
 export function health() {
   const version = tryExec("opencode", ["--version"]);
   const authOutput = tryExec("opencode", ["auth", "list"], { timeout: 5000 });
-  const hasAuth = authOutput ? !authOutput.includes("0 credentials") : false;
+  const hasAuth = /\b[1-9]\d* credentials?\b/i.test(authOutput ?? "");
   const configDir = path.join(HOME, ".config", "opencode");
   const authConfigured = hasAuth || fileExists(path.join(configDir, "auth.json"));
   // Delivery into OpenCode is a `sqlite3` write (see preResume); it is the one
   // external tool this adapter shells to beyond `opencode` itself. Missing it does
-  // not stop the session opening, but the handoff cannot be injected and stays
-  // pending, so say so rather than let it fail quietly at switch time.
+  // not prevent native resume. A pending handoff must wait for the store.
   const hasSqlite = !!tryExec("sqlite3", ["--version"]);
   const schema = hasSqlite ? schemaHealth() : { status: "unavailable", missing: [] };
   return {
     version,
-    auth: { ok: authConfigured, via: "opencode auth login", account: null },
+    auth: { ok: authConfigured, unknown: !!version && !authConfigured, via: "opencode auth login", account: null },
     extras: [
       {
         ok: authConfigured,
         info: true,
-        label: authConfigured ? "Authentication configured" : "No auth configured — run: opencode auth login",
+        label: authConfigured ? "Authentication configured" : "No local sign-in detected. Check your provider or run opencode auth login.",
       },
       {
         ok: hasSqlite,
         info: true,
         label: hasSqlite
           ? "sqlite3 present (used to inject a handoff into OpenCode's session store)"
-          : "sqlite3 not found — a handoff into OpenCode needs it to inject context; the session still opens but the delta stays pending until it is installed",
+          : "Install sqlite3 to transfer context. Native resume is still available.",
       },
       {
         ok: schema.status === "compatible" || schema.status === "none",
@@ -655,7 +684,7 @@ export function health() {
                 : `OpenCode store schema could not be checked${schema.detail ? ` (${schema.detail})` : ""}`,
       },
     ],
-    ready: !!(version),
+    ready: !!version && hasSqlite && schema.status === "compatible",
     installHint: "npm install -g opencode-ai",
   };
 }

@@ -355,3 +355,16 @@ test("unbindSeed hands a seed back after a failed launch, so another agent can t
 
   fs.rmSync(project, { recursive: true });
 });
+
+test("OpenCode without sqlite3 leaves an unopened seed available for another agent", { skip: process.platform === "win32" }, () => {
+  const project = seededProject();
+  seedLane(project, "target", "main");
+  const before = loadState(project).lanes.target.pendingInjection;
+  const result = spawnSync(process.execPath, [TURNWEAVE, "opencode"], {
+    cwd: project, env: { ...process.env, PATH: project, OPENCODE_HOME: project }, encoding: "utf8", timeout: 15000,
+  });
+  assert.equal(result.status, 1);
+  assert.match(result.stderr + result.stdout, /sqlite3/);
+  assert.equal(before.seed, true);
+  assert.deepEqual(loadState(project).lanes.target.pendingInjection, before);
+});

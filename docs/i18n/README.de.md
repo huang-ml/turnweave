@@ -4,7 +4,7 @@
 
 **Setze eine Aufgabe aus Claude Code in Codex fort und bringe das Ergebnis zurück zu Claude.** Jeder Agent behält seine eigene Sitzung, Plugins, Zugangsdaten und Berechtigungen. Turnweave übergibt den Gesprächsverlauf und die Entscheidungen, die der nächste Agent braucht.
 
-[1.0.0](https://github.com/huang-ml/turnweave/releases/tag/v1.0.0) · Claude Code · Codex · Grok · Antigravity · OpenCode
+[1.1.0](https://github.com/huang-ml/turnweave/releases/tag/v1.1.0) · Claude Code · Codex · Grok · Antigravity · OpenCode
 
 ## Installation
 
@@ -23,7 +23,7 @@ Das Skript installiert Turnweave ohne `sudo` in `~/.local/bin` und lädt bei Bed
 Die CLI benötigt Node.js ab Version 18.18.
 
 ```bash
-npm install --global turnweave@1.0.0
+npm install --global turnweave@1.1.0
 turnweave --version
 ```
 
@@ -38,6 +38,18 @@ turnweave doctor
 Suche unter `Available routes` nach `claude->codex`. `CONFIGURED` bedeutet, dass die lokalen Prüfungen für diesen Wechsel erfolgreich waren. `turnweave doctor --deep` stellt jedem verfügbaren Agenten eine echte Frage und kann dein Kontingent belasten.
 
 Fehlt ein Plugin oder ein Skill, kann `NOT CONFIGURED` erscheinen. Mit `--no-import --dry-run` kannst du trotzdem eine Vorschau einer gespeicherten Sitzung anzeigen.
+
+## Sitzung im Terminal auswählen
+
+Führe diesen Befehl in dem Verzeichnis aus, in dem du die Sitzung begonnen hast.
+
+```bash
+turnweave session
+```
+
+Mit `turnweave session claude` gelangst du direkt zu den Claude-Code-Sitzungen. Mit `/` filterst du nach ID, Datum oder Lane, mit `r` aktualisierst du die Liste. Beim ersten Wechsel zu Codex kannst du mit `t` zwischen dem Import des Verlaufs und der reinen Textübergabe wechseln, sofern beides verfügbar ist.
+
+Wähle mit ↑/↓ und der Eingabetaste den ursprünglichen Agenten, die Sitzung und den Agenten zum Fortfahren aus. Mit `p` siehst du deine erste Nachricht, mit Esc gehst du zurück und mit `q` verlässt du das Menü. Die letzte Bestätigung startet den Agenten.
 
 ## Eine Sitzung in Codex fortsetzen
 

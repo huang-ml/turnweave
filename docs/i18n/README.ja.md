@@ -4,7 +4,7 @@
 
 **Claude Code で始めた作業を Codex で続け、結果を Claude に持ち帰れます。** セッション、プラグイン、認証情報、権限はエージェントごとに独立しています。Turnweave は次のエージェントに必要な会話と決定事項を引き継ぎます。
 
-[1.0.0](https://github.com/huang-ml/turnweave/releases/tag/v1.0.0) · Claude Code · Codex · Grok · Antigravity · OpenCode
+[1.1.0](https://github.com/huang-ml/turnweave/releases/tag/v1.1.0) · Claude Code · Codex · Grok · Antigravity · OpenCode
 
 ## インストール
 
@@ -23,7 +23,7 @@ curl -fsSL https://raw.githubusercontent.com/huang-ml/turnweave/main/install.sh 
 CLI には Node.js 18.18 以上が必要です。
 
 ```bash
-npm install --global turnweave@1.0.0
+npm install --global turnweave@1.1.0
 turnweave --version
 ```
 
@@ -38,6 +38,18 @@ turnweave doctor
 `Available routes` の `claude->codex` を確認します。`CONFIGURED` は、この経路がローカルのチェックに合格したことを示します。`turnweave doctor --deep` は利用可能な各エージェントに実際に質問を送るため、利用枠を消費する場合があります。
 
 プラグインやスキルがない場合は `NOT CONFIGURED` と表示されることがあります。その場合でも `--no-import --dry-run` で保存済みのセッションをプレビューできます。
+
+## 対話メニューでセッションを選ぶ
+
+セッションを開始したディレクトリで次のコマンドを実行します。
+
+```bash
+turnweave session
+```
+
+`turnweave session claude` で Claude Code のセッション一覧を直接開けます。`/` で ID・日付・レーンを絞り込み、`r` で更新します。初めて Codex に切り替えるとき、両方の方法が使える場合は `t` で履歴のインポートとテキストのみの送信を切り替えられます。
+
+↑/↓ と Enter で、元のエージェント、セッション、作業を続けるエージェントの順に選びます。`p` で最初のユーザーメッセージを確認し、Esc で戻り、`q` で終了できます。最後に Enter を押すとエージェントが起動します。
 
 ## 保存したセッションの続きを Codex で開く
 

@@ -250,3 +250,14 @@ test("every agent's own declared conflict flags are the ones enforced", async ()
     ]);
   }
 });
+
+test("session-changing aliases and native snapshot restoration cannot override Turnweave's selection", () => {
+  for (const [agent, flags] of [
+    ["claude", ["-r", "other", "--worktree", "elsewhere", "--bg"]],
+    ["antigravity", ["-r", "other", "--resume=elsewhere", "--project", "foreign", "--remote-agent"]],
+    ["grok", ["--restore-code", "--resume", "other"]],
+    ["codex", ["--worktree", "--cloud"]],
+  ]) {
+    assert.deepEqual(filterAgentArgs(agent, [...flags, "--model", "demo"]).kept, ["--model", "demo"]);
+  }
+});

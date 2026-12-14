@@ -13,6 +13,7 @@ import {
 } from "./handoff/selection.mjs";
 import { planHandoff } from "./handoff/plan.mjs";
 import { commitHandoff } from "./handoff/commit.mjs";
+import { resolveSessionLane } from "./session-lane.mjs";
 
 export { auditErrorsByAgent } from "./handoff/sources.mjs";
 
@@ -177,6 +178,7 @@ export function handoff(
     dryRun = false,
     transfer = transferClaudeSession,
     checkTarget = preflight,
+    sessionLane = null,
     ...options
   } = {}
 ) {
@@ -191,15 +193,25 @@ export function handoff(
 
   // Reject oversized notes before an official import can create a thread.
   checkSummaryFits(summary);
-  const lane = assertHandoffWorkspace(projectDir);
+  const lane = sessionLane?.name ?? assertHandoffWorkspace(projectDir);
   const { selected, context } = sourceOptions(projectDir, target, { from, session, adopt, noImport, includeMemory, ...options });
+  if (sessionLane && (sessionLane.source !== from || sessionLane.id !== selected?.id ||
+      sessionLane.transcriptPath !== (selected.transcriptPath ?? null))) {
+    throw new TurnweaveError("The selected session changed. Run turnweave session again.");
+  }
+  if (sessionLane) {
+    // A failed interactive launch must not initialize or attach an empty lane.
+    checkTarget(target, []);
+    targetAdapter.requireDeliveryStore?.();
+  }
   return withProjectOperation(projectDir, "handoff", () => handoffOwned(projectDir, target, {
-    summary, decisions, nextNotes, adopt, from, transfer, checkTarget, targetAdapter, selected, noImport, context, lane,
+    summary, decisions, nextNotes, adopt, from, transfer, checkTarget, targetAdapter, selected, noImport, context, lane, sessionLane,
   }));
 }
 
-function handoffOwned(projectDir, target, { summary, decisions, nextNotes, adopt, from, transfer, checkTarget, targetAdapter, selected, noImport, context, lane }) {
+function handoffOwned(projectDir, target, { summary, decisions, nextNotes, adopt, from, transfer, checkTarget, targetAdapter, selected, noImport, context, lane, sessionLane }) {
   const s = ensureState(projectDir);
+  if (sessionLane) resolveSessionLane(s, sessionLane);
   pinHandoffLane(s, lane);
   const originalLane = structuredClone(s.lanes[lane]);
   const lines = [];
@@ -207,7 +219,7 @@ function handoffOwned(projectDir, target, { summary, decisions, nextNotes, adopt
   if (sourceId === target) throw new TurnweaveError(`Already in ${targetAdapter.displayName}; nothing to hand off.`);
   const sourceAdapter = adapterFor(sourceId);
 
-  checkTarget(target, lines);
+  if (!sessionLane) checkTarget(target, lines);
   const staleLauncher = launcherIsStale(s, lines);
   const adopted = ensureSourceLinked(projectDir, s, sourceId, adopt, lines, selected);
   const sourceSlot = agentSlot(s, sourceId);
@@ -245,7 +257,9 @@ function handoffOwned(projectDir, target, { summary, decisions, nextNotes, adopt
     sourceId, target, adopted, importing, context, requireSource: !importing && (selected || noImport),
     summary, decisions, nextNotes, now,
   });
-  const previousInjection = commitHandoff(projectDir, s, plan, { sourceId, target, now, originalLane, lines });
+  const { previousInjection, committedLane } = commitHandoff(projectDir, s, plan, {
+    sourceId, target, now, originalLane, lines, sessionLane,
+  });
   const { delta, sections, messageCount, otherSources: others } = plan;
   lines.push(...contextLines(context, plan.inline));
   if (context?.memory) lines.push(`${OK} Included Claude's project MEMORY.md in this handoff.`);
@@ -266,6 +280,7 @@ function handoffOwned(projectDir, target, { summary, decisions, nextNotes, adopt
   );
 
   autoPrune(projectDir, lines);
+  if (sessionLane) return { message: lines.join("\n"), sessionLane: { ...sessionLane, original: committedLane } };
   lines.push(...switchNote(targetAdapter, targetSlot, sourceAdapter, staleLauncher));
   if (!decisions && !nextNotes) {
     lines.push(`${WARN} No --decisions/--next notes were provided; the delta contains conversation + git truth only.`);

@@ -1,13 +1,14 @@
 import fs from "node:fs";
 import { isDeepStrictEqual } from "node:util";
 import {
-  agentSlot, mutateState, withProjectStateReadLock, writeCheckpoint, safeCheckpointPath,
+  agentSlot, mutateState, mutateProject, withProjectStateReadLock, writeCheckpoint, safeCheckpointPath,
   CHECKPOINT_KINDS, CONSUMED_SUFFIX,
 } from "../state.mjs";
 import { composeFullContext, currentGitSha } from "../delta.mjs";
 import { writeManifest } from "../audit.mjs";
 import { beginPreparation, finishPreparation, recoverPreparations } from "../preparation.mjs";
 import { TurnweaveError, WARN } from "../util.mjs";
+import { resolveSessionLane } from "../session-lane.mjs";
 
 function discardPreparation(projectDir, deltaRel, written) {
   if (!written.length) return;
@@ -34,7 +35,7 @@ function discardPreparation(projectDir, deltaRel, written) {
 }
 
 /** Publish a complete checkpoint group before replacing the pending handoff. */
-export function commitHandoff(projectDir, s, plan, { sourceId, target, now, originalLane, lines }) {
+export function commitHandoff(projectDir, s, plan, { sourceId, target, now, originalLane, lines, sessionLane }) {
   const lane = s.activeLane;
   const sourceSlot = agentSlot(s, sourceId);
   const targetSlot = agentSlot(s, target);
@@ -47,6 +48,7 @@ export function commitHandoff(projectDir, s, plan, { sourceId, target, now, orig
     throw new TurnweaveError("A handoff with this timestamp is already pending. Retry without changing the existing handoff.");
   }
 
+  let committedLane;
   const written = [];
   const remember = (rel, content) => {
     const { dev, ino } = fs.lstatSync(safeCheckpointPath(projectDir, rel));
@@ -109,8 +111,8 @@ export function commitHandoff(projectDir, s, plan, { sourceId, target, now, orig
     // meanwhile. Changes in another lane must not invalidate this handoff.
     const handoffLane = s.lanes[lane];
     const gitNow = { sha: currentGitSha(projectDir), recordedAt: now };
-    const committed = mutateState(projectDir, lane, (st) => {
-      const laneObj = st.lanes[lane];
+    const publish = (st) => {
+      const laneObj = sessionLane ? resolveSessionLane(st, sessionLane) : st.lanes[lane];
       if (!isDeepStrictEqual(laneObj, originalLane)) {
         throw new TurnweaveError("The lane changed while preparing this handoff. Retry against the current state; no concurrent changes were overwritten.");
       }
@@ -122,7 +124,10 @@ export function commitHandoff(projectDir, s, plan, { sourceId, target, now, orig
       else delete laneObj.lastContext;
       laneObj.git = gitNow;
       laneObj.pendingHandoff = { target, ready: true, requestedAt: now };
-    });
+    };
+    // Only an explicit picker selection can create a new lane on publication.
+    const committed = sessionLane ? mutateProject(projectDir, publish) : mutateState(projectDir, lane, publish);
+    committedLane = committed.lanes[lane];
     // mutateState deliberately ignores writers to a lane removed during their
     // preparation. Such a no-op is not a successful handoff.
     if (!committed.lanes[lane]) {
@@ -139,5 +144,5 @@ export function commitHandoff(projectDir, s, plan, { sourceId, target, now, orig
   // Committed evidence must not be rolled back if bookkeeping cleanup fails.
   try { finishPreparation(projectDir, journal); }
   catch { lines.push(`${WARN} Handoff committed; preparation journal cleanup will be retried after this process exits.`); }
-  return previousInjection;
+  return { previousInjection, committedLane };
 }

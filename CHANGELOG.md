@@ -1,5 +1,18 @@
 # Turnweave changelog
 
+## [1.1.0] — 2026-12-14
+
+- Add `turnweave session` to browse this project's sessions, resume one or hand it off and launch the selected agent.
+- List saved sessions and select exact IDs for all five built-in agents. Keep the JSON listing limited to IDs and update times.
+- Filter sessions by ID, date or lane, refresh the list and choose text or official import for the first Claude Code → Codex switch. Skip source selection with `turnweave session claude`.
+- Offer a temporary Claude Code plugin for incoming handoffs when no installation is detected. Keep unconfirmed deliveries pending.
+- Exclude nested Codex workers, avoid linking unrelated Grok and Antigravity sessions, and verify OpenCode delivery in the same SQLite transaction as the write.
+- Shorten terminal diagnostics while retaining the full route matrix in `doctor --json`.
+- Use Turnweave's Node.js runtime for the official Claude Code import and make it available to Claude hooks launched through Turnweave.
+- Add a Bash installer that verifies the CLI and optional MCP downloads, can supply a private Node.js runtime and preserves a previous install on failure.
+- Update all ten quick starts with the session picker and clarify the doctor, project context and optional MCP workflows.
+- Exercise each of the 20 directed text handoffs with sample conversations, simulated agent interfaces, Turnweave hooks and a real SQLite store.
+
 ## [1.0.0] — 2026-12-14
 
 - Preview and compare project instructions, scoped rules, portable skills and MCP server names across the five built-in agents. Select files per handoff and compare the current project with the last prepared snapshot.

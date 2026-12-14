@@ -1,3 +1,4 @@
+import { fullContextFor } from "../delivery.mjs";
 import { adapterFor } from "../agents/index.mjs";
 import { agentSlot, laneOf, loadState, mutateState, sessionWasUnlinked, SKIP_STATE_WRITE } from "../state.mjs";
 import { dim, log, WARN } from "../util.mjs";
@@ -33,7 +34,9 @@ export function linkStartedSession(projectDir, lane, agent, startedAt, childPid)
 
   let candidates = [];
   try {
-    candidates = adapter.adoptStartedSession(projectDir, { startedAt, childPid }) ?? [];
+    const pending = current.pendingInjection;
+    const checkpoint = pending?.agent === agent ? fullContextFor(projectDir, pending.deltaFile) : null;
+    candidates = adapter.adoptStartedSession(projectDir, { startedAt, childPid, checkpoint }) ?? [];
   } catch (error) {
     if (error.code === "TURNWEAVE_DISCOVERY_INCOMPLETE") log(`${WARN} ${error.message}`);
     return false;
@@ -55,7 +58,9 @@ export function linkStartedSession(projectDir, lane, agent, startedAt, childPid)
 /** Poll for the started session while the child runs, then stop at the first link. */
 export function watchForNewSession(projectDir, lane, agent, startedAt, childPid, pollMs) {
   const timer = setInterval(() => {
-    if (linkStartedSession(projectDir, lane, agent, startedAt, childPid)) stop();
+    try {
+      if (linkStartedSession(projectDir, lane, agent, startedAt, childPid)) stop();
+    } catch { /* retry state I/O while the agent runs, then check synchronously on exit */ }
   }, pollMs);
   timer.unref?.();
   const stop = () => clearInterval(timer);

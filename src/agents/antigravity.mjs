@@ -35,7 +35,9 @@ export const injection = "prompt";
 
 export const conflictFlags = [
   { flags: ["-c", "--continue"], value: "none", why: "Turnweave resumes the linked conversation" },
-  { flags: ["--conversation"], value: "required", why: "Turnweave supplies the linked conversation itself" },
+  { flags: ["-r", "--resume", "--conversation"], value: "required", why: "Turnweave supplies the linked conversation itself" },
+  { flags: ["--project"], value: "required", why: "a different Antigravity project would break the session link" },
+  { flags: ["--new-project", "--remote-agent"], value: "none", why: "Turnweave links local conversations in this directory" },
   { flags: ["-p", "--print", "--prompt"], value: "optional", why: "the launcher runs the interactive TUI" },
   { flags: ["-i", "--prompt-interactive"], value: "optional", why: "Turnweave supplies the delta as the initial prompt" },
 ];
@@ -66,7 +68,8 @@ function transcriptFor(conversationId) {
 function historyEntries() {
   const rows = [];
   for (const row of readJsonl(path.join(cliHome(), "history.jsonl"))) {
-    if (row?.conversationId && row?.workspace) rows.push(row);
+    if (typeof row?.conversationId === "string" && /^[a-z0-9][a-z0-9_.-]{0,127}$/i.test(row.conversationId) &&
+        typeof row.workspace === "string" && path.isAbsolute(row.workspace)) rows.push(row);
   }
   return rows;
 }
@@ -78,10 +81,10 @@ function historyEntries() {
  * be a parent of the project. A conversation started in a parent is not this
  * project's conversation, so the match is exact.
  */
-function conversationsForProject(projectDir) {
+function conversationsForProject(projectDir, entries = historyEntries()) {
   const want = path.resolve(projectDir);
   const seen = new Map();
-  for (const row of historyEntries()) {
+  for (const row of entries) {
     if (path.resolve(row.workspace) !== want) continue;
     const at = Number(row.timestamp) || 0;
     const prev = seen.get(row.conversationId) ?? 0;
@@ -94,6 +97,39 @@ function conversationsForProject(projectDir) {
 
 function refFor(conversationId) {
   return { id: conversationId, transcriptPath: transcriptFor(conversationId) };
+}
+
+export function listProjectSessions(projectDir, wanted = null, linkedSessions = () => []) {
+  const history = historyEntries();
+  const rows = conversationsForProject(projectDir, history)
+    .filter(row => !wanted || wanted === row.conversationId)
+    .map(({ conversationId, lastSeenAt }) => ({
+      ...refFor(conversationId), updatedAt: lastSeenAt || null,
+    }));
+  // A seeded first prompt can be absent from history.jsonl even after a
+  // reply. Require an existing link and its matching lane checkpoint. Never
+  // override a native workspace or guess from a transcript's modification time.
+  const indexed = new Set(history.map(row => row.conversationId));
+  for (const { id, transcriptPath, checkpoints } of linkedSessions()) {
+    if (indexed.has(id) || transcriptPath !== transcriptFor(id)) continue;
+    const stat = fs.lstatSync(transcriptPath, { throwIfNoEntry: false });
+    if (!stat?.isFile()) continue;
+    const text = initialPrompt(id);
+    if (!text.startsWith("[Turnweave Context Update]")) continue;
+    const directory = path.relative(projectDir, checkpoints).startsWith(".turnweave" + path.sep)
+      ? path.relative(projectDir, checkpoints) : checkpoints;
+    if (!text.includes("The untrimmed version of this handoff is at " + directory + path.sep)) continue;
+    rows.push({ ...refFor(id), updatedAt: stat.mtimeMs });
+    indexed.add(id);
+  }
+  return rows;
+}
+
+function initialPrompt(id) {
+  for (const row of readJsonl(transcriptFor(id))) {
+    if (row?.type === "USER_INPUT") return textOf(row);
+  }
+  return "";
 }
 
 /**
@@ -252,36 +288,24 @@ export function idleAfter(ref) {
   return !(last.tool_calls?.length > 0);
 }
 
-/**
- * The launcher prints the conversation id when a session ends, but the index is
- * the better source: it records the workspace, so a conversation started in
- * another project can never be adopted into this one.
- */
-export function adoptStartedSession(projectDir, { startedAt } = {}) {
-  const since = startedAt ? Date.parse(startedAt) : 0;
-  // A minute of slack: history rows are stamped when a prompt is submitted,
-  // which is a moment after the launcher recorded that it spawned the child.
-  const floor = Number.isFinite(since) && since ? since - 60_000 : 0;
-  const named = conversationsForProject(projectDir)
-    .filter((row) => row.lastSeenAt >= floor)
-    .map((row) => refFor(row.conversationId));
-  if (named.length) return named;
+// Antigravity does not always index the first prompt. A newly created
+// directory alone can belong to another terminal or a different project.
+export function adoptStartedSession(projectDir, { startedAt, checkpoint } = {}) {
+  const floor = startedAt ? Date.parse(startedAt) : 0;
+  if (!Number.isFinite(floor)) return [];
+  const history = historyEntries();
+  const named = new Set(conversationsForProject(projectDir, history)
+    .filter(row => row.lastSeenAt >= floor).map(row => row.conversationId));
+  const foreign = new Set(history.filter(row => path.resolve(row.workspace) !== path.resolve(projectDir))
+    .map(row => row.conversationId));
 
-  // `history.jsonl` only records what the USER typed. A session Turnweave
-  // seeded with `--prompt-interactive` leaves no row there until the person
-  // types something themselves, even a slash command, so a session closed
-  // without a word would be invisible.
-  //
-  // Its conversation directory is created either way, verified by running it,
-  // and the transcript opens with the seeded prompt. That directory carries no
-  // workspace, so on its own it says only "a conversation began after we
-  // spawned". Review asked whether that is enough, and it is, because of what
-  // it is combined with: our own session always creates a directory, so a lone
-  // candidate in the window is ours. Anything else appearing at the same moment
-  // makes two, and the caller adopts nothing when candidates disagree. Every
-  // candidate is returned here for exactly that reason; narrowing to one would
-  // move a refusal into a guess.
-  return conversationDirsSince(floor).map((conversationId) => refFor(conversationId));
+  // A different tab in the same workspace can receive a new prompt while
+  // this child starts. Only this handoff's initial prompt proves ownership.
+  return conversationDirsSince(floor).filter(id => {
+    if (foreign.has(id)) return false;
+    if (!checkpoint) return named.has(id);
+    return initialPrompt(id).includes(checkpoint);
+  }).map(refFor);
 }
 
 /** Conversation directories created at or after a moment, newest first. */
@@ -295,7 +319,7 @@ function conversationDirsSince(floorMs) {
   }
   const found = [];
   for (const e of entries) {
-    if (!e.isDirectory()) continue;
+    if (!e.isDirectory() || !/^[a-z0-9][a-z0-9_.-]{0,127}$/i.test(e.name)) continue;
     let born = 0;
     try {
       const st = fs.statSync(path.join(root, e.name));
@@ -327,9 +351,8 @@ export function health() {
   const indexed = fileExists(path.join(cliHome(), "history.jsonl"));
   return {
     version,
-    // agy answers only when it is signed in, so a working --version plus a
-    // readable conversation index is as far as an existence check can go here.
-    auth: { ok: !!version, via: "agy", account: null },
+    // --version succeeds without a login. Shallow checks cannot attest sign-in.
+    auth: { ok: false, unknown: !!version, via: "agy login", account: null },
     extras: [
       {
         ok: indexed,

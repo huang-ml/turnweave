@@ -32,13 +32,16 @@ test("a conversation from a parent directory is not this project's conversation"
 
 // history.jsonl records only what the user typed. A session Turnweave seeded and
 // the user closed without a word leaves no row there, and would be invisible.
-test("a session that left no history row is still adopted from its conversation directory", async () => {
+test("a silent session is adopted only with its own checkpoint reference", async () => {
   const { home, adapter } = await fixture();
   writeHistory(home, []);
   const born = Date.now();
-  writeTranscript(home, "ghost", [row(0, "USER_INPUT", "<USER_REQUEST>seeded by Turnweave</USER_REQUEST>")]);
+  writeTranscript(home, "ghost", [row(0, "USER_INPUT", "<USER_REQUEST>seeded by Turnweave /path/unique.full.md</USER_REQUEST>")]);
 
-  const found = adapter.adoptStartedSession("/tmp/anywhere", { startedAt: new Date(born).toISOString() });
+  const startedAt = new Date(born - 100).toISOString();
+  assert.deepEqual(adapter.adoptStartedSession("/tmp/anywhere", { startedAt }), []);
+  assert.deepEqual(adapter.adoptStartedSession("/tmp/anywhere", { startedAt, checkpoint: "/path/other.full.md" }), []);
+  const found = adapter.adoptStartedSession("/tmp/anywhere", { startedAt, checkpoint: "/path/unique.full.md" });
   assert.equal(found.length, 1);
   assert.equal(found[0].id, "ghost");
 });
@@ -164,19 +167,15 @@ function row(step_index, type, content, source = "USER_EXPLICIT", status = "DONE
   return { step_index, source, type, status, created_at: "2026-07-21T12:00:00Z", content };
 }
 
-// The residual risk Codex raised: a conversation directory records no workspace,
-// so the silent-session fallback knows only that something began after we
-// spawned. It is safe because of what it is combined with rather than on its own:
-// our own session always creates a directory, so a second candidate means we
-// cannot tell ours apart, and the caller refuses rather than picking.
+// Even matching checkpoint evidence cannot resolve two simultaneous launches.
 test("two conversations in the launch window are both returned, so nothing is adopted", async () => {
   const { home, adapter } = await fixture();
   writeHistory(home, []);
   const startedAt = new Date(Date.now() - 1000).toISOString();
-  writeTranscript(home, "ours", [row(0, "USER_INPUT", "<USER_REQUEST>seeded</USER_REQUEST>")]);
-  writeTranscript(home, "someone-elses", [row(0, "USER_INPUT", "<USER_REQUEST>unrelated</USER_REQUEST>")]);
+  writeTranscript(home, "ours", [row(0, "USER_INPUT", "<USER_REQUEST>seeded /path/unique.full.md</USER_REQUEST>")]);
+  writeTranscript(home, "someone-elses", [row(0, "USER_INPUT", "<USER_REQUEST>unrelated /path/unique.full.md</USER_REQUEST>")]);
 
-  const found = adapter.adoptStartedSession("/tmp/proj", { startedAt });
+  const found = adapter.adoptStartedSession("/tmp/proj", { startedAt, checkpoint: "/path/unique.full.md" });
   assert.equal(found.length, 2, "ambiguity has to reach the caller, which refuses on more than one");
 });
 
@@ -290,4 +289,35 @@ test("a turn is over when the agent answers without calling anything", async () 
   const t = path.join(dir, "transcript.jsonl");
   fs.writeFileSync(t, JSON.stringify({ step_index: 0, type: "PLANNER_RESPONSE", status: "DONE", content: "done", tool_calls: [] }));
   assert.equal(adapter.idleAfter({ transcriptPath: t }), true);
+});
+
+test("a recent older workspace prompt and a foreign new session cannot win a fresh launch", async () => {
+  const { home, adapter } = await fixture();
+  const now = Date.now();
+  writeHistory(home, [
+    { timestamp: now - 15000, workspace: "/tmp/a", conversationId: "before" },
+    { timestamp: now + 500, workspace: "/tmp/b", conversationId: "other" },
+  ]);
+  writeTranscript(home, "other", [row(0, "USER_INPUT", "<USER_REQUEST>/demo/full.md</USER_REQUEST>")]);
+  const found = adapter.adoptStartedSession("/tmp/a", { startedAt: new Date(now).toISOString(), checkpoint: "/demo/full.md" });
+  assert.deepEqual(found, []);
+});
+
+test("a long seeded Antigravity launch is distinguishable from a simultaneous conversation in the same project", async () => {
+  const { home, adapter } = await fixture();
+  const { promptBody, PROMPT_DELTA_BYTES } = await import("../src/delivery.mjs");
+  const project = "/tmp/proj", checkpoint = "/tmp/lane-a/unique-full.md";
+  const startedAt = new Date(Date.now() - 1000).toISOString();
+  writeHistory(home, [{ timestamp: Date.now(), workspace: project, conversationId: "other" }]);
+  writeTranscript(home, "other", [row(0, "USER_INPUT", "<USER_REQUEST>unrelated</USER_REQUEST>")]);
+  assert.deepEqual(adapter.adoptStartedSession(project, { startedAt, checkpoint }), []);
+  for (const size of [6400, PROMPT_DELTA_BYTES * 2]) {
+    const text = "x".repeat(size);
+    const body = promptBody(text, checkpoint, { pointerFirst: true });
+    assert.equal(Buffer.byteLength(body), Buffer.byteLength(promptBody(text, checkpoint)));
+    assert.ok(Buffer.byteLength(body) <= PROMPT_DELTA_BYTES);
+    assert.equal(body.split(checkpoint).length, 2);
+    writeTranscript(home, "ours", [row(0, "USER_INPUT", "<USER_REQUEST>" + body.slice(0, 4000))]);
+    assert.deepEqual(adapter.adoptStartedSession(project, { startedAt, checkpoint }).map(s => s.id), ["ours"]);
+  }
 });
