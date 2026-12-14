@@ -5,6 +5,17 @@ import { adapterFor, AGENT_IDS } from "./agents/index.mjs";
 import { TurnweaveError } from "./util.mjs";
 
 export const SESSION_AGENTS = AGENT_IDS.filter(id => adapterFor(id).listProjectSessions);
+export function emptyConversationError(agent) {
+  const label = adapterFor(agent).displayName;
+  const command = `turnweave session ${agent}`;
+  return new TurnweaveError(
+    `No conversation text in this ${label} session. ` +
+    (agent === "claude" ? "Commands such as /clear do not carry the earlier conversation. " : "") +
+    `Run ${command} and press p to preview another session, or send a message in ${label} first.`,
+    { code: "TURNWEAVE_EMPTY_CONVERSATION", nextCommand: command }
+  );
+}
+
 const validId = id => typeof id === "string" && /^[a-zA-Z0-9][a-zA-Z0-9_.-]{0,127}$/.test(id);
 
 function timestamp(value) {

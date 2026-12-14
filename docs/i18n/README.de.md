@@ -4,7 +4,7 @@
 
 **Setze eine Aufgabe aus Claude Code in Codex fort und bringe das Ergebnis zurück zu Claude.** Jeder Agent behält seine eigene Sitzung, Plugins, Zugangsdaten und Berechtigungen. Turnweave übergibt den Gesprächsverlauf und die Entscheidungen, die der nächste Agent braucht.
 
-[1.1.0](https://github.com/huang-ml/turnweave/releases/tag/v1.1.0) · Claude Code · Codex · Grok · Antigravity · OpenCode
+[1.1.1](https://github.com/huang-ml/turnweave/releases/tag/v1.1.1) · Claude Code · Codex · Grok · Antigravity · OpenCode
 
 ## Installation
 
@@ -23,7 +23,7 @@ Das Skript installiert Turnweave ohne `sudo` in `~/.local/bin` und lädt bei Bed
 Die CLI benötigt Node.js ab Version 18.18.
 
 ```bash
-npm install --global turnweave@1.1.0
+npm install --global turnweave@1.1.1
 turnweave --version
 ```
 

@@ -33,6 +33,7 @@ export const conflictFlags = [
   { flags: ["--background", "--bg"], value: "none", why: "Turnweave needs an interactive foreground session" },
   { flags: ["-c", "--continue"], value: "none", why: "Turnweave resumes the linked session" },
   { flags: ["-r", "--resume"], value: "optional", why: "Turnweave supplies the linked session itself" },
+  { flags: ["--from-pr", "--teleport", "--cloud"], value: "optional", why: "Turnweave resumes the linked local session" },
   { flags: ["--session-id"], value: "required", why: "Turnweave supplies the linked session itself" },
   { flags: ["--fork-session"], value: "none", why: "forking mints a new session id and breaks the link" },
   {

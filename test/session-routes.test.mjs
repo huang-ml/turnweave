@@ -111,3 +111,28 @@ for (const source of agents) for (const target of agents) {
       assert.equal(delivered.split(content).length - 1, 1, "exactly one copy should arrive");
     });
 }
+
+for (const source of agents) {
+  test(`${source} refuses a new handoff containing only a previous Turnweave update`,
+    { skip: process.platform === "win32" }, () => {
+      const f = fixture();
+      const selected = simulators(f, source, "[Turnweave Context Update]\nPREVIOUS_PRIVATE_TEXT");
+      const target = source === "codex" ? "grok" : "codex";
+      const keys = `p\r${agents.indexOf(target) + 1}\rq`;
+      const output = f.pick(keys, source, "--no-import");
+      assert.match(output, /No conversation text/);
+      assert.match(output, /Handoff unavailable/);
+      assert.doesNotMatch(output, /PREVIOUS_PRIVATE_TEXT/);
+      assert.equal(loadState(f.cwd), null);
+      const args = ["handoff", target, "--from", source, "--session", selected];
+      if (source === "claude") args.push("--no-import");
+      for (const flags of [["--dry-run"], []]) {
+        const result = f.run([...args, ...flags]);
+        assert.equal(result.status, 1, result.stdout + result.stderr);
+        assert.match(result.stderr, /No conversation text.*press p/);
+        assert.doesNotMatch(result.stderr + result.stdout, /PREVIOUS_PRIVATE_TEXT/);
+        assert.equal(loadState(f.cwd)?.pendingInjection ?? null, null);
+        assert.equal(loadState(f.cwd)?.agents[source].id ?? null, null);
+      }
+    });
+}

@@ -4,7 +4,7 @@
 
 **Claude Code’da başladığınız işi Codex’te sürdürün ve sonucu Claude’a geri taşıyın.** Her ajan kendi oturumunu, eklentilerini, kimlik bilgilerini ve izinlerini korur. Turnweave bir sonraki ajanın ihtiyaç duyduğu konuşmaları ve kararları aktarır.
 
-[1.1.0](https://github.com/huang-ml/turnweave/releases/tag/v1.1.0) · Claude Code · Codex · Grok · Antigravity · OpenCode
+[1.1.1](https://github.com/huang-ml/turnweave/releases/tag/v1.1.1) · Claude Code · Codex · Grok · Antigravity · OpenCode
 
 ## Kurulum
 
@@ -23,7 +23,7 @@ Betik, `sudo` kullanmadan komutu `~/.local/bin` dizinine kurar ve gerekirse Turn
 CLI için Node.js 18.18 veya üzeri gerekir.
 
 ```bash
-npm install --global turnweave@1.1.0
+npm install --global turnweave@1.1.1
 turnweave --version
 ```
 

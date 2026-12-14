@@ -31,10 +31,10 @@ export function transcriptMark(file) {
  * Only the initial, explicitly marked import is already known to Claude.
  * A missing or unfamiliar boundary means replay is safer than skipping work.
  */
-export function codexImportMark(file) {
+export function codexImportInfo(file) {
   const hash = createHash("sha256");
   const status = { malformed: 0 };
-  let rows = 0, turn = null;
+  let rows = 0, turn = null, messages = 0, previous = null;
   for (const row of readJsonl(file, true, status)) {
     if (status.malformed || !row?.type) return null;
     const p = row.payload;
@@ -46,16 +46,27 @@ export function codexImportMark(file) {
     if (row.type === "event_msg" && p?.type === "task_started") {
       if (turn || !/^external-import-turn-\d+$/.test(p.turn_id)) return null;
       turn = p.turn_id;
+      previous = null;
     } else if (!turn) {
       return null;
     } else if (row.type === "event_msg" && p?.type === "task_complete") {
       if (turn !== p.turn_id) return null;
       turn = null;
-    } else if (row.type === "event_msg" && p?.type === "agent_message" && p.message === "<EXTERNAL SESSION IMPORTED>") {
-      return { rows, prefixHash: hash.digest("hex") };
+    } else if (row.type === "event_msg") {
+      const message = codexMessage(p, previous);
+      if (!message) continue;
+      previous = message;
+      if (message.role === "assistant" && message.text === IMPORT_END) {
+        return { mark: { rows, prefixHash: hash.digest("hex") }, messages };
+      }
+      if (!message.duplicate && isImportedConversation(message)) messages++;
     }
   }
   return null;
+}
+
+export function codexImportMark(file) {
+  return codexImportInfo(file)?.mark ?? null;
 }
 
 export function markedTranscript(file, mark, readStatus = null) {
@@ -88,67 +99,131 @@ export function markedTranscript(file, mark, readStatus = null) {
   return { rows, selected, sourceRewritten };
 }
 
+const IMPORT_END = "<EXTERNAL SESSION IMPORTED>";
+
+function isImportedConversation({ role, text }) {
+  // Codex renders the transfer marker and imported tools as agent messages.
+  if (role === "assistant" && (text === IMPORT_END || /^\[external_agent_tool_(?:call|result)(?::|\])/.test(text))) return false;
+  return isClaudeText(role, text);
+}
+
+function isClaudeText(role, text) {
+  const value = typeof text === "string" ? text.trim() : "";
+  return !!value && (role === "assistant" || (value !== "/clear" && !isTurnweaveProtocolNoise(value)));
+}
+
+function claudeConversationText(row) {
+  if (!row?.timestamp || row.isSidechain || !["user", "assistant"].includes(row.type)) return null;
+  const text = extractClaudeText(row.message?.content);
+  return isClaudeText(row.type, text) ? text : null;
+}
+
+/** Inspect only the chosen session. Slash commands can have valid user rows. */
+export function hasClaudeConversation(file) {
+  const status = { malformed: 0 };
+  for (const row of readJsonl(file, true, status)) {
+    if (claudeConversationText(row)) return true;
+  }
+  if (status.malformed) {
+    throw new TurnweaveError("Cannot read the requested Claude conversation. Check the transcript before retrying.", {
+      code: "TURNWEAVE_TRANSCRIPT_UNREADABLE",
+    });
+  }
+  return false;
+}
+
 /** Claude transcript records (user/assistant text) after the saved mark. */
 export function claudeMessagesSince(transcriptPath, sinceIso, readStatus = null) {
   const out = [];
   const retain = transcriptRetentionBudget();
   const { rows, selected } = markedTranscript(transcriptPath, sinceIso, readStatus);
   for (const [index, r] of rows.entries()) {
-    if (!r.timestamp || !selected(r, index)) continue;
-    if (r.isSidechain) continue;
-    if (r.type === "user") {
-      const text = extractClaudeText(r.message?.content);
-      if (text && !isTurnweaveProtocolNoise(text)) { retain(text); out.push({ role: "user", text, at: r.timestamp }); }
-    } else if (r.type === "assistant") {
-      const text = extractClaudeText(r.message?.content);
-      if (text) { retain(text); out.push({ role: "assistant", text, at: r.timestamp }); }
-    }
+    if (!r?.timestamp || !selected(r, index)) continue;
+    const text = claudeConversationText(r);
+    if (text) { retain(text); out.push({ role: r.type, text, at: r.timestamp }); }
   }
   return out;
 }
 
-/** Codex rollout activity newer than sinceIso. */
+// Newer Codex rollouts publish visible messages as completed items. The
+// response_item stream also includes environment and developer context, even
+// under the user role, so it is never a substitute for a user event.
+function codexMessage(event, previous) {
+  let text, role;
+  if (event?.type === "user_message" || event?.type === "agent_message") {
+    text = event.message;
+    role = event.type === "user_message" ? "user" : "assistant";
+  } else {
+    const item = event?.type === "item_completed" && event.item;
+    if (!["UserMessage", "AgentMessage"].includes(item?.type) || !Array.isArray(item.content)) return null;
+    text = item.content.filter(part => (part?.type === "text" || part?.type === "Text") && typeof part.text === "string")
+      .map(part => part.text).join("\n");
+    role = item.type === "UserMessage" ? "user" : "assistant";
+  }
+  if (typeof text !== "string" || !text.trim()) return null;
+  // Pair a classic event with its matching completed item at most once.
+  const duplicate = previous?.role === role && !previous.duplicate && previous.type !== event.type && previous.text === text;
+  return { role, text, type: event.type, duplicate };
+}
+
+/** Codex rollout activity newer than the saved mark. */
 export function codexActivitySince(rolloutPath, sinceIso) {
   const readStatus = { malformed: 0 };
   const messages = [];
   const retain = transcriptRetentionBudget();
   const patchedFiles = new Set();
-  let turnsCompleted = 0;
+  let turnsCompleted = 0, previous = null, claudeOrigin = false, importing = false;
   const { rows, selected, sourceRewritten } = markedTranscript(rolloutPath, sinceIso, readStatus);
   for (const [index, r] of rows.entries()) {
-    if (!r.timestamp || !selected(r, index)) continue;
-    const p = r.payload || {};
-    if (r.type === "event_msg") retain(p.message ?? p.last_agent_message ?? p.changes ?? p.files ?? "");
-    if (r.type === "event_msg") {
-      if (p.type === "user_message" && p.message) {
-        if (!isTurnweaveProtocolNoise(p.message)) messages.push({ role: "user", text: String(p.message), at: r.timestamp });
-      } else if (p.type === "agent_message" && p.message) {
-        messages.push({ role: "assistant", text: String(p.message), at: r.timestamp });
-      } else if (p.type === "task_complete") {
+    const p = r?.payload;
+    if (index === 0 && r?.type === "session_meta") claudeOrigin = p?.originator === "Claude Code";
+    if (r?.type !== "event_msg" || !p || !r.timestamp) continue;
+    const fresh = selected(r, index);
+    if (p.type === "task_started") {
+      previous = null;
+      importing = claudeOrigin && /^external-import-turn-\d+$/.test(p.turn_id);
+    } else if (p.type === "task_complete") {
+      if (fresh) {
         turnsCompleted++;
-        if (p.last_agent_message) {
-          const last = messages[messages.length - 1];
-          if (!last || last.text !== String(p.last_agent_message)) {
-            messages.push({ role: "assistant", text: String(p.last_agent_message), at: r.timestamp });
-          }
+        const text = p.last_agent_message;
+        if (!importing && typeof text === "string" && text.trim() &&
+            !(previous?.role === "assistant" && previous.text === text)) {
+          retain(text);
+          messages.push({ role: "assistant", text, at: r.timestamp });
         }
-      } else if (p.type === "patch_apply_end") {
-        for (const f of extractPatchFiles(p)) patchedFiles.add(f);
       }
+      previous = null;
+      importing = false;
+    } else if (p.type === "patch_apply_end" && fresh) {
+      retain(p.changes ?? p.files ?? p.path ?? "");
+      for (const f of extractPatchFiles(p)) patchedFiles.add(f);
+    } else {
+      const message = codexMessage(p, previous);
+      if (!message) continue;
+      previous = message; // The second representation can arrive after a saved mark.
+      if (!fresh || message.duplicate) continue;
+      const { role, text } = message;
+      if (importing ? !isImportedConversation(message) : role === "user" && isTurnweaveProtocolNoise(text.trim())) continue;
+      retain(text);
+      messages.push({ role, text, at: r.timestamp });
     }
   }
   return { messages, patchedFiles: [...patchedFiles], turnsCompleted, sourceRewritten, sourceComplete: readStatus.malformed === 0 };
 }
 
-/** True when the rollout contains a task_complete event after sinceIso (idle signal). */
+/** A previous completion cannot close a newer turn that is still running. */
 export function rolloutIdleAfter(rolloutPath, sinceIso) {
   let idle = false;
+  const status = { malformed: 0 };
   try {
-    for (const r of readJsonl(rolloutPath, true)) {
-      if (r.timestamp > sinceIso && r.type === "event_msg" && r.payload?.type === "task_complete") idle = true;
+    for (const r of readJsonl(rolloutPath, true, status)) {
+      if (r?.type !== "event_msg" || !r.timestamp || (sinceIso && r.timestamp <= sinceIso)) continue;
+      if (r.payload?.type === "task_complete") idle = true;
+      if (r.payload?.type === "task_started" || r.payload?.type === "user_message" ||
+          (r.payload?.type === "item_completed" && r.payload.item?.type === "UserMessage")) idle = false;
     }
   } catch { return false; }
-  return idle;
+  return idle && !status.malformed;
 }
 
 /** Git work truth for the project. */
@@ -184,9 +259,12 @@ export function currentGitSha(projectDir) {
 export function composeDelta(sections, budget) {
   const plan = planDelta(sections, budget);
   const streams = normaliseSources(sections);
+  const empty = sections.importNotice ? "No additional conversation messages."
+    : sections.warnings?.length ? "No readable conversation was extracted. See source limitations above."
+    : "No conversation activity since last sync.";
   const conversationBlock =
     plan.every((p) => p.candidates === 0)
-      ? sections.warnings?.length ? "No readable conversation was extracted. See source limitations above." : "No conversation activity since last sync."
+      ? empty
       : plan
           .map((p) => {
             const body = [omissionNote(p), ...p.kept.map((m) => messageBlock(m, p.label))].filter(Boolean).join("\n\n");
@@ -303,13 +381,16 @@ function shell(sections, streams, conversationBlock) {
     summaryBlock(sections.summary, sections.summaryBudget ?? DEFAULT_SUMMARY_BYTES),
     ...(sections.warnings?.length ? ["", "Source limitations", ...sections.warnings.map(warning => `- ${warning}`)] : []),
     "",
-    `Conversation\n\n${conversationBlock}`,
+    "Conversation",
+    "",
+    ...(sections.importNotice ? [sections.importNotice, ""] : []),
+    conversationBlock,
     "",
     sec("Decisions", sections.decisions ?? [], "No explicit decisions were recorded."),
     "",
     sec("Work", sections.work ?? [], "No file or git changes detected."),
     "",
-    sec("Next", sections.next ?? [], "Nothing was flagged as unresolved."),
+    sec("Next", sections.next ?? [], "No next step was supplied."),
   ].join("\n");
 }
 
@@ -523,7 +604,7 @@ function normaliseSources({ fromAgent, conversation, sources }) {
   return [{ label: cap(fromAgent ?? "agent"), messages: conversation ?? [] }];
 }
 
-export function composeFullContext({ fromAgent, conversation, sources, decisions, work, next, summary, warnings = [] }) {
+export function composeFullContext({ fromAgent, conversation, sources, decisions, work, next, summary, warnings = [], importNotice }) {
   const streams = normaliseSources({ fromAgent, conversation, sources });
   const list = (items, empty) => (items.length ? items.map((i) => `- ${i}`).join("\n") : `- ${empty}`);
   // The summary belongs here as well. This file is what the delta points at when
@@ -537,13 +618,14 @@ export function composeFullContext({ fromAgent, conversation, sources, decisions
       return streams.length > 1 ? `## From ${st.label}\n\n${body}` : body;
     });
   const who = streams.map((st) => st.label).join(", ");
+  if (importNotice) blocks.unshift(importNotice + " This checkpoint contains only the supplementary handoff.");
   const values = [
     (summaryText || "_No agent-written summary was available for this handoff._") +
       (warnings.length ? `\n\nSource limitations\n${warnings.map(warning => `- ${warning}`).join("\n")}` : ""),
     blocks.length ? blocks.join("\n\n") : warnings.length ? "_No readable conversation was extracted._" : "_No conversation activity since last sync._",
     list(decisions, "No explicit decisions were recorded."),
     list(work, "No file or git changes detected."),
-    list(next, "Nothing was flagged as unresolved."),
+    list(next, "No next step was supplied."),
   ];
   return indexedContext(`# Turnweave full context — from ${who}`, values);
 }
@@ -658,7 +740,7 @@ export function isTurnweaveProtocolNoise(text) {
     /^\$turnweave(\s+[\w:-]+)?\s*$/.test(t.trim()) ||
     t.startsWith("<command-name>") ||
     t.startsWith("<local-command") ||
-    t.includes("<command-message>") ||
+    t.trimStart().startsWith("<command-message>") ||
     t.startsWith("Caveat:") ||
     t.startsWith("Base directory for this skill:") ||
     t.includes(SKILL_SENTINEL) ||

@@ -2,6 +2,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { adapterFor, AGENT_IDS } from "../agents/index.mjs";
 import { claudeHooks } from "../agents/claude-hooks.mjs";
+import { hasClaudeConversation } from "../delta.mjs";
 import { handoff } from "../handoff.mjs";
 import { runLoop } from "../launcher.mjs";
 import { planSessionLane } from "../session-lane.mjs";
@@ -32,6 +33,7 @@ Use turnweave sessions <agent> --json for scripts.
 Available sources: ${SESSION_AGENTS.join(", ")}.`;
 
 const nameOf = agent => adapterFor(agent).displayName;
+const noText = "No conversation text. Try another session or send a message here first.";
 const dateFormat = new Intl.DateTimeFormat(undefined, { dateStyle: "medium", timeStyle: "short" });
 
 // Browsing the destination list shouldn't start five CLIs or probe accounts.
@@ -59,11 +61,17 @@ function sessionItem(ref, lane) {
   };
 }
 
-function preview(source, ref) {
+function preview(source, ref, item) {
+  item.sourceProblem = null;
   try {
     const adapter = adapterFor(source);
     const snapshot = adapter.snapshotSource ? adapter.snapshotSource(ref) : ref;
-    const first = adapter.activitySince(snapshot, null).messages.find(m => m.role === "user" && m.text.trim());
+    const { messages, patchedFiles } = adapter.activitySince(snapshot, null);
+    if (!messages.length && !patchedFiles.length) {
+      item.sourceProblem = noText;
+      return noText;
+    }
+    const first = messages.find(m => m.role === "user" && m.text.trim());
     if (first) return first.text.slice(0, 512).replace(/\s+/gu, " ").trim();
   } catch { /* Vendor errors can contain private text. */ }
   return "No preview available.";
@@ -76,6 +84,9 @@ function destination(source, target, lane, canImport, useText = false) {
   }
 
   const same = source === target;
+  if (!same && lane.sourceProblem) {
+    return { label: `${label}   · Handoff unavailable`, disabled: true, detail: lane.sourceProblem, hint: "Esc to go back, then p to preview another session." };
+  }
   const commands = [adapterFor(target).startCommand().cmd];
   if (lane.requiresExport && !same && !lane.pendingTarget) commands.push("grok");
   const usesStore = lane.pendingTarget ? target === "opencode" : !same && [target, source].includes("opencode");
@@ -100,7 +111,7 @@ function destination(source, target, lane, canImport, useText = false) {
     label: `${label}   · Open pending handoff`, detail, hint: "Pending handoff. Enter opens the prepared context.",
   };
   if (same) return {
-    label: `${label}   · Resume this session`, detail, hint: "Enter opens this session in its original agent.",
+    label: `${label}   · Resume this session`, detail, hint: lane.sourceProblem ?? "Enter opens this session in its original agent.",
   };
   if (target === "codex" && canImport && !linked) return {
     label: `${label}   · ${useText ? "Start with text handoff" : "Import Claude history"}`, detail,
@@ -116,7 +127,7 @@ function destination(source, target, lane, canImport, useText = false) {
   };
 }
 
-async function pickTarget(projectDir, pick, source, ref, state, noImport) {
+async function pickTarget(projectDir, pick, source, ref, state, noImport, previewProblem) {
   let lane;
   try { lane = planSessionLane(state, source, ref); }
   catch (error) {
@@ -125,6 +136,21 @@ async function pickTarget(projectDir, pick, source, ref, state, noImport) {
     return null;
   }
   const options = { ...lane, requiresExport: source === "grok" && ref.unified };
+  // Local files can be checked without launching a CLI. Grok unified and
+  // OpenCode export only on an explicit preview or a confirmed handoff.
+  if (!lane.pendingTarget) {
+    options.sourceProblem = previewProblem;
+    try {
+      if (source === "claude") {
+        options.sourceProblem = hasClaudeConversation(ref.transcriptPath) ? null : noText;
+      } else if (ref.transcriptPath && ["codex", "antigravity", "grok"].includes(source)) {
+        const activity = adapterFor(source).activitySince(ref, null);
+        options.sourceProblem = activity.messages.length || activity.patchedFiles.length ? null : noText;
+      }
+    } catch {
+      options.sourceProblem = "Cannot read this transcript. Check the file or choose another session.";
+    }
+  }
   if (source !== "claude" || lane.pendingTarget === "claude") options.claudeHooks = claudeHooks(projectDir);
   const canImport = source === "claude" && !lane.pendingTarget && !noImport && hasOfficialImport();
   const items = AGENT_IDS.map(target => destination(source, target, options, canImport));
@@ -164,11 +190,11 @@ async function chooseSession(projectDir, pick, { initial, noImport }) {
     for (;;) {
       index = await pick({
         step: 2, title: `${nameOf(source)} sessions (${refs.length})`, subtitle: projectDir, items, index,
-        empty, search: true, refresh: true, preview: i => preview(source, refs[i]),
+        empty, search: true, refresh: true, preview: i => preview(source, refs[i], items[i]),
       });
       if (index === REFRESH) break;
       if (index === null) { source = null; break; }
-      const result = await pickTarget(projectDir, pick, source, refs[index], state, noImport);
+      const result = await pickTarget(projectDir, pick, source, refs[index], state, noImport, items[index].sourceProblem);
       if (result) return result;
     }
   }

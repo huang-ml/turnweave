@@ -4,6 +4,7 @@ import { buildManifest } from "../audit.mjs";
 import { gitDelta, planDelta, composeForRoad, budgetAfterTrailing, checkSummaryFits, summaryBudgetFor } from "../delta.mjs";
 import { hookDeliveryEligible, deliverableBudget, HOOK_DELTA_BYTES, PROMPT_DELTA_BYTES } from "../delivery.mjs";
 import { collectSources, discloseAuditLimits } from "./sources.mjs";
+import { emptyConversationError } from "../sessions.mjs";
 
 function splitNotes(s) {
   return String(s || "")
@@ -14,11 +15,10 @@ function splitNotes(s) {
 
 /** Preview and commit must reserve the same bytes for paths, audit and adoption notes. */
 export function planHandoff(projectDir, s, {
-  sourceId, target, adopted, importing, context, requireSource, summary, decisions, nextNotes, now,
+  sourceId, target, adopted, importing, importNotice, context, requireSource, summary, decisions, nextNotes, now,
 }) {
   const lane = s.activeLane;
   const sourceAdapter = adapterFor(sourceId);
-  const targetAdapter = adapterFor(target);
   const targetSlot = agentSlot(s, target);
   const { streams, work, warnings, auditRefs, auditMarks, sourceStamps, messageCount, packed } =
     collectSources(projectDir, s, target, sourceId, {
@@ -27,12 +27,19 @@ export function planHandoff(projectDir, s, {
   const git = gitDelta(projectDir, s.git.sha);
   const sections = {
     summary,
+    importNotice,
     warnings,
     sources: streams.length ? streams : [{ id: sourceId, label: sourceAdapter.displayName, messages: [] }],
     decisions: splitNotes(decisions),
     work: [...work, ...git.lines],
     next: splitNotes(nextNotes),
   };
+  // A zero delta is fine after delivery. A newly selected conversation made
+  // entirely of protocol records cannot seed a fresh agent on its own.
+  if (requireSource && !importing && !auditMarks[sourceId] && !messageCount && !work.length &&
+      !context && !summary?.trim() && !sections.decisions.length && !sections.next.length) {
+    throw emptyConversationError(sourceId);
+  }
 
   const stem = `${now.replace(/[:.]/g, "-")}-${sourceId}-to-${target}`;
   const fullRel = checkpointRel(projectDir, lane, `${stem}${CHECKPOINT_KINDS.fullContext}`);
@@ -63,7 +70,7 @@ export function planHandoff(projectDir, s, {
       (warnings.length
         ? "This checkpoint contains only successfully extracted source content; the source limitations above also apply to it. "
         : importing
-        ? "Codex holds the imported history. This file contains only the supplementary handoff."
+        ? "This file contains only the supplementary handoff. "
         : firstSwitch
         ? "This is the first switch, so the summary above is your entry point and the whole conversation to date is in that file. "
         : lost
@@ -82,9 +89,6 @@ export function planHandoff(projectDir, s, {
     }
     if (auditRel) {
       out += `\n\nAudit of what was actually run is at ${auditReference}, or run: turnweave inspect`;
-    }
-    if (targetAdapter.injection === "prompt") {
-      out += "\n\nAcknowledge this context in one short sentence and continue from here. Do not repeat it back.";
     }
     return out;
   };

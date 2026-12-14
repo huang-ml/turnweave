@@ -1,5 +1,15 @@
 # Turnweave changelog
 
+## [1.1.1] — 2026-12-14
+
+- Keep Claude sessions containing only commands such as `/clear` available for native resume and guide users to a conversation before switching agents.
+- Count imported Claude messages separately from additional context. Explain what to do when an import contains no conversation text.
+- Read user prompts and answers from Codex completed items, including histories that also record the older message events.
+- Reject empty session selections across the five built-in agents and exclude previous handoff prompts from the conversation count.
+- Avoid treating an unfinished turn as idle and ignore Antigravity conversations indexed under conflicting project directories.
+- Reject Claude Code and Grok launch options that would replace the selected session or working directory.
+- Fall back to the matching GitHub release archive if the Bash installer cannot download a package from npm. Stop on a checksum mismatch.
+
 ## [1.1.0] — 2026-12-14
 
 - Add `turnweave session` to browse this project's sessions, resume one or hand it off and launch the selected agent.

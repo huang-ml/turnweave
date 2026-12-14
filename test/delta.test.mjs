@@ -491,8 +491,7 @@ test("the summary's room comes from the road, not from a number", async () => {
       ? "What did not fit above is whole there. "
       : "Nothing above was left out, so it holds the same conversation in its original form. ") +
     "It is kept with this handoff's other checkpoints until they are pruned together." +
-    "\n\nAudit of what was actually run is at .turnweave/checkpoints/x-audit.json, or run: turnweave inspect" +
-    "\n\nAcknowledge this context in one short sentence and continue from here. Do not repeat it back.";
+    "\n\nAudit of what was actually run is at .turnweave/checkpoints/x-audit.json, or run: turnweave inspect";
 
   const hookRoad = deliverableBudget(HOOK_DELTA_BYTES, rel, "Codex");
   const onHook = summaryBudgetFor(sections, budgetAfterTrailing(hookRoad, trailing).effective);
@@ -904,4 +903,37 @@ test("preview and commit reserve the same footer before accepting a hook summary
   assert.match(handoff(cwd, "codex", { ...options, dryRun: true, summary: "x".repeat(max) }), /Road: hook/);
   handoff(cwd, "codex", { ...options, summary: "x".repeat(max) });
   assert.equal(loadState(cwd).pendingInjection.via, "hook");
+});
+
+test("Codex 0.177 completed items keep real prompts, ignore environment text and avoid mirrored events", async t => {
+  const { transcriptMark } = await import("../src/delta.mjs");
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), "turnweave-items-"));
+  t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
+  const file = path.join(dir, "rollout.jsonl");
+  const timestamp = "2026-12-14T00:00:01Z";
+  const event = (type, fields = {}) => ({ timestamp, type: "event_msg", payload: { type, ...fields } });
+  const item = (type, ...content) => event("item_completed", { item: { type, content } });
+  const question = item("UserMessage", { type: "text", text: "first" }, { type: "image", url: "OMIT" }, { type: "text", text: "second" });
+  const answer = item("AgentMessage", { type: "Text", text: "done" });
+  const finished = event("task_complete", { last_agent_message: "done" });
+  const records = [
+    event("task_started"),
+    { timestamp, type: "response_item", payload: { role: "user", type: "message", content: [{ type: "input_text", text: "environment" }] } },
+    item("UserMessage", { type: "text", text: "[Turnweave Context Update]\nold context" }),
+    item("Reasoning", { type: "Text", text: "private" }),
+    question, event("user_message", { message: "first\nsecond" }), answer,
+  ];
+  writeJsonl(file, records);
+  const mark = transcriptMark(file);
+  writeJsonl(file, [...records, finished]);
+  assert.deepEqual(codexActivitySince(file, mark).messages, [], "task_complete mirrors an answer already delivered");
+  assert.equal(rolloutIdleAfter(file, "2026-12-14T00:00:00Z"), true);
+  writeJsonl(file, [...records, finished, event("task_started"), question, answer]);
+  assert.equal(rolloutIdleAfter(file, "2026-12-14T00:00:00Z"), false);
+  const activity = codexActivitySince(file, null);
+  assert.equal(activity.turnsCompleted, 1);
+  assert.deepEqual(activity.messages.map(m => [m.role, m.text]), [
+    ["user", "first\nsecond"], ["assistant", "done"], ["user", "first\nsecond"], ["assistant", "done"],
+  ]);
+  assert.deepEqual(codexActivitySince(file, mark).messages, activity.messages.slice(2));
 });

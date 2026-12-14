@@ -303,7 +303,9 @@ test("Claude hook settings and installed plugins take precedence over temporary 
   const f = fixture();
   const id = randomUUID();
   write(path.join(f.env.CODEX_HOME, "sessions/2026/06/20", `rollout-2026-06-20T10-05-12-${id}.jsonl`),
-    JSON.stringify({ type: "session_meta", payload: { id, cwd: f.cwd, source: "cli" } }) + "\n");
+    JSON.stringify({ type: "session_meta", payload: { id, cwd: f.cwd, source: "cli" } }) + "\n" +
+    JSON.stringify({ type: "event_msg", timestamp: "2026-06-20T10:05:12Z",
+      payload: { type: "item_completed", item: { type: "UserMessage", content: [{ type: "text", text: "Resume the task" }] } } }) + "\n");
   const local = path.join(f.cwd, ".claude", "settings.local.json");
   for (const settings of [{ disableAllHooks: true }, { enabledPlugins: { "turnweave@turnweave": false } }]) {
     write(local, JSON.stringify(settings));
@@ -370,4 +372,25 @@ printf '%s\\n' "$@" > "$HOME/received"
   write(path.join(f.env.ANTIGRAVITY_HOME, "history.jsonl"),
     JSON.stringify({ workspace: root, timestamp: Date.now(), conversationId: id }) + "\n");
   assert.deepEqual(list(), [], "an explicit different workspace overrides a previous link");
+});
+
+test("a /clear-only session can resume in Claude but cannot start an empty handoff", posix, () => {
+  const f = fixture();
+  f.claude("OLDER_PRIVATE_REQUEST", 10);
+  const cleared = f.claude("<command-name>/clear</command-name>\n<command-message>clear</command-message>\n<command-args></command-args>", 20);
+  f.env.TURNWEAVE_CODEX_COMPANION = path.join(f.home, "companion.mjs");
+  write(f.env.TURNWEAVE_CODEX_COMPANION, 'throw new Error("unexpected import");\n');
+  for (const flags of [[], ["--no-import"]]) {
+    const output = f.pick("p" + enter + down + enter + "q", "claude", ...flags);
+    assert.match(output, /No conversation text/);
+    assert.match(output, /Codex +· Handoff unavailable/);
+    assert.doesNotMatch(output, /OLDER_PRIVATE_REQUEST|command-name|Import Claude history/);
+    assert.equal(fs.existsSync(statePath(f.cwd)), false);
+    assert.equal(fs.existsSync(path.join(f.home, "received")), false);
+  }
+  f.pick(enter + enter, "claude");
+  assert.deepEqual(f.received(), ["claude", "main", "--resume", cleared]);
+  f.pick(enter + back + down + enter + down + enter, "claude", "--no-import");
+  assert.match(f.received().join("\n"), /OLDER_PRIVATE_REQUEST/);
+  assert.equal(loadState(f.cwd).lanes.main.agents.claude.id, cleared);
 });

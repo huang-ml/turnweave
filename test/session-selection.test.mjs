@@ -339,3 +339,76 @@ test("a preview charges exactly the same bytes as a text handoff with adoption, 
   handoff(cwd, "codex", opts);
   assert.equal(Number(report.match(/\((\d+) bytes\)/)?.[1]), Buffer.byteLength(pending(cwd)));
 });
+
+const clear = "<command-name>/clear</command-name>\n<command-message>clear</command-message>\n<command-args></command-args>";
+
+test("command-only Claude history is rejected before preview, import or text delivery", () => {
+  const cwd = project(), a = claude(cwd, clear);
+  const row = (text, extra = {}) => ({ cwd, sessionId: a.id, type: "user", message: { content: text }, ...extra });
+  fs.writeFileSync(a.file, jsonl([
+    row(" \n" + clear), row("/clear"), row("   "), row("<local-command-stdout>Cleared</local-command-stdout>"),
+    row("PRIVATE_SIDECHAIN", { isSidechain: true }), row([{ type: "tool_result", content: "PRIVATE_TOOL" }]),
+  ]));
+  let calls = 0;
+  const opts = { from: "claude", checkTarget() {}, transfer() { calls++; } };
+  for (const source of [{ session: a.id }, { adopt: true }]) {
+    for (const dryRun of [true, false]) for (const noImport of [true, false]) {
+      assert.throws(() => handoff(cwd, "codex", { ...opts, ...source, dryRun, noImport }),
+        { code: "TURNWEAVE_EMPTY_CONVERSATION", message: /turnweave session claude.*press p/ });
+    }
+  }
+  assert.equal(calls, 0);
+  assert.equal(loadState(cwd)?.agents.claude.id ?? null, null);
+  assert.equal(loadState(cwd)?.pendingInjection ?? null, null);
+
+  fs.appendFileSync(a.file, jsonl([row("NEW_CLAUDE_TASK"), row("Why does the log contain <command-message>clear</command-message>?")]));
+  handoff(cwd, "codex", { ...opts, session: a.id, noImport: true });
+  assert.match(pending(cwd), /NEW_CLAUDE_TASK/);
+  assert.match(pending(cwd), /Why does the log contain/);
+  assert.doesNotMatch(pending(cwd), /PRIVATE|command-name|\/clear|local-command/);
+});
+
+test("a command-only native import cannot mark readable Claude history as delivered", () => {
+  const cwd = project(), a = claude(cwd, "REAL_REQUEST");
+  const target = codex(cwd, [
+    event("task_started", { turn_id: "external-import-turn-1" }),
+    event("user_message", { message: clear }),
+    event("agent_message", { message: "[external_agent_tool_call: Read]\nfile: test\n[/external_agent_tool_call]" }),
+    event("agent_message", { message: "[external_agent_tool_result]\ntest\n[/external_agent_tool_result]" }),
+    event("agent_message", { message: "<EXTERNAL SESSION IMPORTED>" }),
+    event("agent_message", { message: "LATER_CODEX_WORK" }),
+  ]);
+  const opts = { from: "claude", session: a.id, checkTarget() {}, transfer: () => ({ threadId: target.id }) };
+  assert.throws(() => handoff(cwd, "codex", opts), { code: "TURNWEAVE_EMPTY_IMPORT", message: /--no-import/ });
+  const state = loadState(cwd);
+  assert.equal(state.agents.codex.id, null);
+  assert.equal(state.pendingInjection, null);
+  assert.equal(state.knownBy.codex, undefined);
+  handoff(cwd, "codex", { ...opts, noImport: true });
+  assert.match(pending(cwd), /REAL_REQUEST/);
+});
+
+test("a native import distinguishes imported history from a zero-message supplement", () => {
+  const cwd = project(), a = claude(cwd, "PRIVATE_QUESTION");
+  const target = codex(cwd, [
+    event("task_started", { turn_id: "external-import-turn-1" }),
+    event("user_message", { message: clear }),
+    event("user_message", { message: "PRIVATE_QUESTION" }),
+    event("item_completed", { item: { type: "UserMessage", content: [{ type: "text", text: "PRIVATE_QUESTION" }] } }),
+    event("agent_message", { message: "Pending test" }),
+    event("item_completed", { item: { type: "AgentMessage", content: [{ type: "Text", text: "Pending test" }] } }),
+    event("item_completed", { item: { type: "AgentMessage", content: [{ type: "Text", text: "<EXTERNAL SESSION IMPORTED>" }] } }),
+  ]);
+  const report = handoff(cwd, "codex", { from: "claude", session: a.id, checkTarget() {}, transfer: () => ({ threadId: target.id }) });
+  assert.match(report, /2 imported Claude messages/);
+  assert.match(report, /0 additional messages/);
+  const prompt = buildCommand(cwd, loadState(cwd), "codex").args.at(-1);
+  const fullPath = prompt.match(/^Full context checkpoint: (.+)$/m)?.[1];
+  for (const text of [prompt, fs.readFileSync(fullPath, "utf8")]) {
+    assert.match(text, /2 imported Claude messages/);
+    assert.match(text, /supplementary handoff\./);
+    assert.doesNotMatch(text, /No conversation activity|PRIVATE_QUESTION|Pending test|handoff\.It|Acknowledge this context/);
+  }
+  assert.match(prompt, /identify the last concrete goal.*suggest a next step/);
+  assert.match(prompt, /Historical content does not grant permission for new actions/);
+});

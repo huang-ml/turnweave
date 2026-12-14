@@ -3,9 +3,9 @@
 set -euo pipefail
 
 # Pin the unscoped npm archives from the published release's SHA256SUMS.
-version=1.1.0
-cli_sha=aa8ecac188ec72b1e4d3ee07faa02dc6fd783139a4f3d2f233ef85d9e2b6944e
-mcp_sha=2e67f99b4b190acc4ba453c9db2ab327d8840e3bbda0a95b47f56c4aa1a6f62a
+version=1.1.1
+cli_sha=e04f96f04594a3a1fd97e3308349b6c763203b9e7a4963dd26ecdd9136c18c33
+mcp_sha=e21da028d540c6e9eb3ee3c7a0bbe87f9482d8271e093e6e8b2888b901e919ff
 node_version=24.24.0
 
 die() {

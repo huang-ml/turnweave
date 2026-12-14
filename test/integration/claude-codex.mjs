@@ -76,7 +76,15 @@ try {
   rows[2].parentUuid = rows[1].uuid;
   fs.mkdirSync(dir, { recursive: true });
   const transcript = path.join(dir, sessionId + ".jsonl");
-  fs.writeFileSync(transcript, rows.map(row => JSON.stringify({ ...metadata, ...row })).join("\n") + "\n");
+  const clear = { uuid: randomUUID(), parentUuid: null, type: "user",
+    message: { role: "user", content: "<command-name>/clear</command-name>\n<command-message>clear</command-message>\n<command-args></command-args>" } };
+  fs.writeFileSync(transcript, JSON.stringify({ ...metadata, ...clear }) + "\n");
+  assert.throws(() => handoff(cwd, "codex", {
+    from: "claude", session: sessionId, checkTarget() {}, transfer: file => transferClaudeSession(file),
+  }), { code: "TURNWEAVE_EMPTY_CONVERSATION" });
+  assert.equal(projectSessions(cwd, "codex").length, 0);
+  rows[0].parentUuid = clear.uuid;
+  fs.appendFileSync(transcript, rows.map(row => JSON.stringify({ ...metadata, ...row })).join("\n") + "\n");
 
   // No interactive login is available in the test home. Exercise the real
   // companion and Codex import without checking readiness to start a model.
@@ -104,6 +112,7 @@ try {
   const delta = fs.readFileSync(safeCheckpointPath(cwd, state.pendingInjection.deltaFile), "utf8");
   assert.match(rollout, /TURNWEAVE_PAST_INSTRUCTIONS/);
   assert.match(delta, /TURNWEAVE_CURRENT_INSTRUCTIONS/);
+  assert.match(delta, /2 imported Claude messages/);
   assert.doesNotMatch(delta, /TURNWEAVE_REQUEST|TURNWEAVE_REPLY|TURNWEAVE_PAST_INSTRUCTIONS/);
   assert.ok(state.knownBy.claude.codex.rows > 0);
   console.log("Verified Claude plugin installation, Codex import, thread selection and duplicate suppression.");

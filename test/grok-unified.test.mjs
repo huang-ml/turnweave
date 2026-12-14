@@ -85,8 +85,21 @@ test("unified exports snapshot once, replay edited history and keep tool evidenc
     assert.match(delta, /exported conversation text only/);
     assert.doesNotMatch(delta, /database contents|history could not be read/);
     assert.equal(state.pendingInjection.sources.grok.rows, 2);
+    fs.writeFileSync(output, "## User\n\n[Turnweave Context Update]\n\n## Assistant\n\nReply\n");
+    assert.equal(grok.parseProbe(ref).messages, 1, "report only the transferable messages");
     fs.writeFileSync(output, "invalid export");
     assert.equal(grok.parseProbe(ref).status, "unreadable");
     fs.writeFileSync(meta, JSON.stringify({}));
     assert.throws(() => grok.snapshotSource(ref), { code: "TURNWEAVE_TRANSCRIPT_UNREADABLE" });
   });
+
+test("a newer Grok turn and an incomplete event keep the launcher waiting", () => {
+  const eventsPath = path.join(home, "idle.jsonl");
+  const ended = JSON.stringify({ type: "turn_ended", ts: "2026-12-14T11:00:00Z" }) + "\n";
+  fs.writeFileSync(eventsPath, ended);
+  assert.equal(grok.idleAfter({ eventsPath }), true);
+  fs.appendFileSync(eventsPath, '{"type":"turn_started","ts":"2026-12-14T11:00:01Z"}\n');
+  assert.equal(grok.idleAfter({ eventsPath }), false);
+  fs.writeFileSync(eventsPath, ended + '{"type":');
+  assert.equal(grok.idleAfter({ eventsPath }), false);
+});

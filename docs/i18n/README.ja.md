@@ -4,7 +4,7 @@
 
 **Claude Code で始めた作業を Codex で続け、結果を Claude に持ち帰れます。** セッション、プラグイン、認証情報、権限はエージェントごとに独立しています。Turnweave は次のエージェントに必要な会話と決定事項を引き継ぎます。
 
-[1.1.0](https://github.com/huang-ml/turnweave/releases/tag/v1.1.0) · Claude Code · Codex · Grok · Antigravity · OpenCode
+[1.1.1](https://github.com/huang-ml/turnweave/releases/tag/v1.1.1) · Claude Code · Codex · Grok · Antigravity · OpenCode
 
 ## インストール
 
@@ -23,7 +23,7 @@ curl -fsSL https://raw.githubusercontent.com/huang-ml/turnweave/main/install.sh 
 CLI には Node.js 18.18 以上が必要です。
 
 ```bash
-npm install --global turnweave@1.1.0
+npm install --global turnweave@1.1.1
 turnweave --version
 ```
 

@@ -4,13 +4,15 @@ Ngày 14 tháng 12 năm 2026 · Linux x64 · Kiểm thử trước khi phát hà
 
 ## Cách tiếp tục phiên Claude bằng Codex
 
-Mở đúng thư mục đã dùng với Claude Code rồi chạy `turnweave session claude` với Turnweave 1.1.0. Nhấn `/` để lọc theo ID, ngày hoặc lane. Dùng ↑/↓ để chọn và `p` để xem tin nhắn đầu tiên trên máy. Nhấn Enter, chọn Codex rồi nhấn Enter lần nữa để mở. Nếu lịch sử chưa cập nhật, nhấn `r` ở danh sách phiên.
+Mở đúng thư mục đã dùng với Claude Code rồi chạy `turnweave session claude` với Turnweave 1.1.1. Nhấn `/` để lọc theo ID, ngày hoặc lane. Dùng ↑/↓ để chọn và `p` để xem tin nhắn đầu tiên trên máy. Nhấn Enter, chọn Codex rồi nhấn Enter lần nữa để mở. Nếu lịch sử chưa cập nhật, nhấn `r` ở danh sách phiên.
+
+Từ 1.1.1, nếu phiên chỉ có lệnh như `/clear`, bạn vẫn có thể mở lại bằng Claude. Để chuyển sang Codex, hãy nhấn `p` và chọn phiên có nội dung trao đổi. Khi dùng tính năng nhập chính thức, số tin nhắn nhập vào Codex và phần ngữ cảnh bổ sung được tính riêng. Phần bổ sung trống có thể là bình thường nếu lịch sử đã được nhập.
 
 Nếu có plugin nhập lịch sử chính thức, lần đầu chuyển sang Codex cho phép dùng `t` để đổi cách chuyển. Nhập lịch sử có thể mang theo cả đầu vào và kết quả công cụ trước đây. Dùng `turnweave session claude --no-import` để luôn chọn văn bản cho lượt chuyển mới. Nhấn Enter ở màn hình cuối có thể sử dụng hạn mức của nhà cung cấp.
 
 Mỗi agent vẫn quản lý phiên, quyền và plugin riêng. Để chọn thêm quy tắc dự án hay bộ nhớ Claude, hãy xem [hướng dẫn ngữ cảnh dự án](site/project-context.md) và xem trước bằng `handoff --dry-run`. Thư mục `.claude` không tự động được sao chép sang Codex.
 
-## Kết quả theo agent
+## Kết quả theo agent trước khi phát hành 1.1.0
 
 | CLI đã chạy | Rủi ro đã xử lý | Cách kiểm tra và giới hạn |
 | --- | --- | --- |

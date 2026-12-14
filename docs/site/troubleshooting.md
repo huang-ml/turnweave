@@ -20,6 +20,20 @@ If Node.js is still missing, install a supported runtime or use the directory fo
 
 Codex lists its own conversations. Run `turnweave session claude` from the directory where the Claude conversation started, choose the session and select Codex. The first transfer can import the history or send extracted text. A session with no user or assistant text cannot supply a conversation yet. Try a message in Claude and press `r` to reload. See [Handoffs](./handoffs.md) for the manual workflow.
 
+## Codex shows only `/clear` and waits for a task
+
+`<EXTERNAL SESSION IMPORTED>` marks the end of the native import. Check what appears above it. The Turnweave update below it contains only supplementary context, so zero additional messages can be normal. The supplementary checkpoint also omits the imported history.
+
+If you see only `/clear`, exit Codex and run the following in the original project directory with the same OS account you used for Claude.
+
+```bash
+turnweave session claude --no-import
+```
+
+Press `p` to preview a session's first user message. Choose the conversation that shows the task you recognize, press Enter, then choose Codex. Use Esc to go back or `r` to reload. Turnweave leaves the previous session in place. The flag sends extracted text on a new transfer. It cannot restore messages from another session or reimport an already linked thread.
+
+If the expected messages are already visible above the marker, tell Codex which task to continue. For example, ask it to identify the last unfinished change and suggest the next test.
+
 ## An agent crashed or ran out of quota before handing off
 
 Its work is not lost. Turnweave builds a delta from the agent's own session files on disk, not from the running process — the agent being alive was never what a handoff needed.

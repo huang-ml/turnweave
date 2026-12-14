@@ -4,7 +4,7 @@
 
 **Làm tiếp công việc từ Claude Code trong Codex rồi chuyển kết quả về Claude.** Mỗi agent dùng phiên làm việc, plugin, thông tin đăng nhập và quyền truy cập riêng. Turnweave chuyển nội dung trao đổi và những quyết định mà agent tiếp theo cần biết.
 
-[1.1.0](https://github.com/huang-ml/turnweave/releases/tag/v1.1.0) · Claude Code · Codex · Grok · Antigravity · OpenCode
+[1.1.1](https://github.com/huang-ml/turnweave/releases/tag/v1.1.1) · Claude Code · Codex · Grok · Antigravity · OpenCode
 
 ## Cài đặt
 
@@ -23,7 +23,7 @@ Lệnh này cài Turnweave vào `~/.local/bin` mà không cần `sudo`. Trình c
 Turnweave CLI cần Node.js 18.18 trở lên.
 
 ```bash
-npm install --global turnweave@1.1.0
+npm install --global turnweave@1.1.1
 turnweave --version
 ```
 

@@ -44,7 +44,9 @@ export const conflictFlags = [
   { flags: ["--fork-session"], value: "none", why: "forking mints a new session id and breaks the link" },
   { flags: ["--cwd"], value: "required", why: "turnweave state belongs to this project directory" },
   { flags: ["-p", "--single"], value: "optional", why: "the launcher runs the interactive TUI" },
+  { flags: ["--prompt-file", "--prompt-json"], value: "required", why: "single-turn mode would replace the interactive handoff" },
   { flags: ["-w", "--worktree"], value: "optional", why: "a worktree session belongs to a different directory" },
+  { flags: ["--worktree-ref", "--ref"], value: "required", why: "Turnweave launches in the selected working directory" },
 ];
 
 /** Grok encodes the project directory as a percent-encoded absolute path. */
@@ -315,7 +317,7 @@ function sessionsStartedSince(projectDir, startedAt) {
  * so both are probed and the worse of the two is reported.
  */
 export function parseProbe(ref) {
-  if (ref?.unified) return unifiedProbe(ref);
+  if (ref?.unified) return unifiedProbe(ref, visibleText);
   const chat = { ...probeJsonl(ref?.transcriptPath, (r) => typeof r.type === "string" && "content" in r), detail: "chat_history.jsonl" };
   const events = { ...probeJsonl(ref?.eventsPath, (r) => typeof r.type === "string"), detail: "events.jsonl" };
   const worse = rank(events.status) > rank(chat.status) ? events : chat;
@@ -325,14 +327,16 @@ export function parseProbe(ref) {
 const SEVERITY = { readable: 0, partial: 1, missing: 2, mismatch: 3, unreadable: 4 };
 const rank = (status) => SEVERITY[status] ?? 0;
 
-/** A turn_ended event after the handoff request means the agent is idle. */
+/** A later turn_started cancels any earlier completion signal. */
 export function idleAfter(ref, sinceIso) {
   if (ref?.unified) return false;
-  for (const e of readJsonl(ref.eventsPath)) {
-    if (e.type !== "turn_ended") continue;
-    if (!sinceIso || (e.ts && e.ts > sinceIso)) return true;
+  const status = { malformed: 0 };
+  let idle = false;
+  for (const e of readJsonl(ref.eventsPath, false, status)) {
+    if (e?.type === "turn_started") idle = false;
+    if (e?.type === "turn_ended") idle = !sinceIso || Date.parse(e.ts) > Date.parse(sinceIso);
   }
-  return false;
+  return idle && !status.malformed && !status.unreadable;
 }
 
 function* readJsonl(p, required = false, readStatus = null) {

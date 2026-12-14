@@ -84,12 +84,18 @@ function historyEntries() {
 function conversationsForProject(projectDir, entries = historyEntries()) {
   const want = path.resolve(projectDir);
   const seen = new Map();
+  const foreign = new Set();
   for (const row of entries) {
-    if (path.resolve(row.workspace) !== want) continue;
+    if (path.resolve(row.workspace) !== want) {
+      foreign.add(row.conversationId);
+      continue;
+    }
     const at = Number(row.timestamp) || 0;
+    if (!Number.isFinite(new Date(at).getTime())) continue;
     const prev = seen.get(row.conversationId) ?? 0;
     if (at >= prev) seen.set(row.conversationId, at);
   }
+  for (const id of foreign) seen.delete(id);
   return [...seen.entries()]
     .sort((a, b) => b[1] - a[1])
     .map(([conversationId, lastSeenAt]) => ({ conversationId, lastSeenAt }));
@@ -132,13 +138,10 @@ function initialPrompt(id) {
   return "";
 }
 
-/**
- * Deterministic: the workspace is recorded in the conversation index, so unlike
- * Codex there is nothing to scan and nothing to compare by hand.
- */
+/** An exact workspace can still have several conversations. */
 export function discover(projectDir) {
-  const [newest] = conversationsForProject(projectDir);
-  return newest ? { ...refFor(newest.conversationId), deterministic: true } : null;
+  const sessions = conversationsForProject(projectDir);
+  return sessions.length ? { ...refFor(sessions[0].conversationId), deterministic: sessions.length === 1 } : null;
 }
 
 export function hydrate(_projectDir, slot) {
@@ -193,8 +196,14 @@ function textOf(row) {
   const raw = typeof row?.content === "string" ? row.content : "";
   let text = raw;
   if (row?.type === "USER_INPUT") {
-    const m = raw.match(/<USER_REQUEST>([\s\S]*?)<\/USER_REQUEST>/);
-    text = m ? m[1] : raw;
+    // The CLI can clip a long request before its closing tag. Strip the
+    // opening tag even then so a seeded handoff stays recognizable.
+    const start = raw.indexOf("<USER_REQUEST>");
+    if (start !== -1) {
+      const body = raw.slice(start + "<USER_REQUEST>".length);
+      const end = body.indexOf("</USER_REQUEST>");
+      text = end >= 0 ? body.slice(0, end) : body.split("<ADDITIONAL_METADATA>", 1)[0];
+    }
   }
   text = text.trim();
   return text && wasTruncated(row) ? `${text}\n\n[cut short by Antigravity's own transcript limit]` : text;
@@ -262,22 +271,15 @@ export function activitySince(ref, mark) {
   return { messages, patchedFiles: [], turnsCompleted: 0, sourceRewritten, sourceComplete: readStatus.malformed === 0 };
 }
 
-/**
- * Has the turn ended?
- *
- * The conversation index carries `not_fully_idle`, which looks like the answer
- * and is not one on its own: Antigravity warned that SQLite WAL timing can hand
- * an outside reader a stale value, and that a process killed mid-turn leaves the
- * flag stuck at 1 until something collects it. That matches this project's own
- * rule about single signals, so both are required to agree: the index must say
- * idle AND the transcript must end on a completed model response.
- */
-export function idleAfter(ref) {
+/** Inspect the last conversation row even while a new answer is streaming. */
+export function idleAfter(ref, sinceIso) {
+  const status = { malformed: 0 };
   let last = null;
-  for (const r of readJsonl(ref.transcriptPath)) {
-    if (isConversationRow(r)) last = r;
+  for (const r of readJsonl(ref.transcriptPath, false, status)) {
+    if (r?.type === "USER_INPUT" || r?.type === "PLANNER_RESPONSE") last = r;
   }
-  if (last?.type !== "PLANNER_RESPONSE" || last?.status !== "DONE") return false;
+  if (status.malformed || last?.type !== "PLANNER_RESPONSE" || last.status !== "DONE") return false;
+  if (sinceIso && !(Date.parse(last.created_at) > Date.parse(sinceIso))) return false;
   // A response that issues a tool call is the START of work, not the end of a
   // turn, and it is written as DONE the moment it is emitted. The rows that
   // follow it are tool rows, which are not conversation and so never become

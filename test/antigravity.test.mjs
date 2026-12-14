@@ -321,3 +321,36 @@ test("a long seeded Antigravity launch is distinguishable from a simultaneous co
     assert.deepEqual(adapter.adoptStartedSession(project, { startedAt, checkpoint }).map(s => s.id), ["ours"]);
   }
 });
+
+test("a clipped handoff stays out of conversation and unfinished responses do not inherit idle state", async () => {
+  const { adapter, home } = await fixture(), id = "clipped";
+  const ref = adapter.refById("/tmp/proj", id);
+  const rows = [
+    { ...row(0, "USER_INPUT", "<USER_REQUEST>[Turnweave Context Update]\nprivate context"), truncated_fields: ["content"] },
+    row(1, "PLANNER_RESPONSE", "done"),
+  ];
+  writeTranscript(home, id, rows);
+  assert.deepEqual(adapter.activitySince(ref, null).messages.map(m => m.text), ["done"]);
+  assert.equal(adapter.idleAfter(ref, "2026-07-21T11:59:00Z"), true);
+  assert.equal(adapter.idleAfter(ref, "2026-07-21T12:01:00Z"), false);
+  rows.push(row(2, "PLANNER_RESPONSE", "partial", "MODEL", "RUNNING"));
+  writeTranscript(home, id, rows);
+  assert.equal(adapter.idleAfter(ref), false);
+  rows.push(row(3, "USER_INPUT", "<USER_REQUEST>real request<ADDITIONAL_METADATA>private metadata"));
+  writeTranscript(home, id, rows);
+  assert.deepEqual(adapter.activitySince(ref, null).messages.map(m => m.text), ["done", "real request"]);
+});
+
+test("Antigravity avoids ambiguous workspace ownership and asks before adopting among several sessions", async () => {
+  const { adapter, home } = await fixture();
+  const project = "/tmp/project";
+  writeHistory(home, [
+    { workspace: project, conversationId: "one", timestamp: 1000 },
+    { workspace: project, conversationId: "two", timestamp: 2000 },
+    { workspace: project, conversationId: "mixed", timestamp: 3000 },
+    { workspace: "/tmp/another", conversationId: "mixed", timestamp: 4000 },
+  ]);
+  assert.deepEqual(adapter.listProjectSessions(project).map(ref => ref.id), ["two", "one"]);
+  assert.equal(adapter.discover(project).deterministic, false);
+  assert.equal(adapter.discover("/tmp/another"), null);
+});

@@ -1,14 +1,13 @@
 // OpenCode adapter.
 //
-// Storage: ~/.local/share/opencode/opencode.db (SQLite, never read directly)
+// Storage: SQLite. Hand off from a consistent snapshot and insert context in a transaction.
 // Session list: opencode session list --format json (server fallback retained
 // only for normal discovery when the CLI cannot list sessions).
 // CLI export:   opencode export <sessionID>
 // CLI resume:   opencode --session <sessionID>
 // CLI start:    opencode  (TUI) or opencode run "prompt" (headless)
 //
-// OpenCode's CLI does not output to piped stdout (TTY detection).
-// The SDK starts a temporary HTTP server; we do the same for session listing.
+// Session listing uses the CLI. Only automatic discovery may start a fallback server.
 // No host-detection env var was found exported by OpenCode into child processes
 // (verified live). detectHost returns null on purpose.
 import fs from "node:fs";
@@ -568,7 +567,6 @@ const sourceExports = new WeakMap();
 export function snapshotSource(ref) {
   const raw = ref?.id ? exportSession(ref.id, { snapshot: true }) : null;
   if (!raw) throw new TurnweaveError("OpenCode session export could not be read.", { code: "TURNWEAVE_TRANSCRIPT_UNREADABLE" });
-  exportDocument(raw);
   const snapshot = { ...ref };
   sourceExports.set(snapshot, raw);
   return snapshot;
@@ -588,23 +586,26 @@ export function activitySince(ref, sinceIso) {
   const raw = sourceExport(ref);
   if (!raw) throw new TurnweaveError("OpenCode session export could not be read.", { code: "TURNWEAVE_TRANSCRIPT_UNREADABLE" });
   const { document, sourceRewritten } = selectedExport(exportDocument(raw, ref.id), sinceIso);
-  const messages = messagesFromDocument(document).filter((m) => !(m.role === "user" && isTurnweaveProtocolNoise(m.text)));
+  const messages = conversationMessages(document);
   return { messages, patchedFiles: [], turnsCompleted: 0, sourceRewritten,
     sourceComplete: !incompleteExport(document) };
 }
 
-/**
- * Idle detection: export the session and check if the last message is from
- * the assistant.
- */
-export function idleAfter(ref) {
+function conversationMessages(document) {
+  return messagesFromDocument(document).filter(m => m.role !== "user" || !isTurnweaveProtocolNoise(m.text));
+}
+
+/** A streamed reply or a completed tool call can still have work in flight. */
+export function idleAfter(ref, sinceIso) {
   if (!ref?.id) return false;
   const raw = exportSession(ref.id);
   if (!raw) return false;
-  const all = parseExportMessages(raw);
-  if (!all.length) return false;
-  const last = all[all.length - 1];
-  return last.role === "assistant";
+  try {
+    const last = exportDocument(raw, ref.id).messages.at(-1);
+    if (last?.info.role !== "assistant" || last.info.finish === "tool-calls" || incompleteExport({ messages: [last] })) return false;
+    const completed = last.info.time?.completed;
+    return Number.isFinite(completed) && (!sinceIso || completed > Date.parse(sinceIso));
+  } catch { return false; }
 }
 
 /**
@@ -615,11 +616,12 @@ export function parseProbe(ref) {
   const raw = sourceExport(ref);
   if (!raw) return { status: "unreadable", detail: "export failed" };
   let messages;
-  try { messages = parseExportMessages(raw, { required: true }); }
+  try { messages = conversationMessages(exportDocument(raw, ref.id)); }
   catch { return { status: "mismatch", detail: "invalid export document" }; }
   return {
     status: "readable",
     detail: `${messages.length} messages parsed from export`,
+    messages: messages.length,
   };
 }
 

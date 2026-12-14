@@ -20,6 +20,7 @@ import {
   activitySince,
   auditSince,
   parseProbe,
+  idleAfter,
   snapshotSource,
   currentMark,
   SQLITE_OPERATION_TIMEOUT_MS,
@@ -284,6 +285,12 @@ if (mismatch === 'message') document.messages[0].info.sessionID = 'ses_foreign';
 if (mismatch === 'part') document.messages[0].parts[0].sessionID = 'ses_foreign';
 if (mismatch === 'missing') delete document.info;
 if (mismatch === 'streaming') delete document.messages[0].info.time.completed;
+if (mismatch === 'running') document.messages[0].parts[1].state.status = 'running';
+if (mismatch === 'tool-calls') document.messages[0].info.finish = 'tool-calls';
+if (mismatch === 'context') {
+  document.messages[0].info.role = 'user';
+  document.messages[0].parts[0].text = '[Turnweave Context Update]';
+}
 console.log(JSON.stringify(document));
 `, { mode: 0o755 });
   const oldPath = process.env.PATH;
@@ -321,6 +328,15 @@ console.log(JSON.stringify(document));
     assert.equal(activitySince(snapshot, mark).messages.length, 0);
     assert.equal(auditSince(snapshot, mark).commands.length, 0);
     assert.equal(fs.readFileSync(counter, "utf8"), count, "mark and readers must share one export");
+    const ref = { id: "ses_snapshot" };
+    assert.equal(idleAfter(ref, new Date(1).toISOString()), true);
+    assert.equal(idleAfter(ref, new Date(2).toISOString()), false);
+    for (const value of ["running", "tool-calls", "session", "context", "streaming"]) {
+      fs.writeFileSync(counter + ".mismatch", value);
+      assert.equal(idleAfter(ref), false, value);
+      if (value === "context") assert.equal(parseProbe(ref).messages, 0);
+      if (value === "session") assert.equal(parseProbe(ref).status, "unreadable");
+    }
     fs.writeFileSync(counter + ".mismatch", "streaming");
     handoff(project, "codex", { from: "opencode", checkTarget: () => {} });
     assert.equal(loadState(project).pendingInjection.sources.opencode, undefined,

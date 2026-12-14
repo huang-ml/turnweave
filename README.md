@@ -4,7 +4,7 @@
 
 **Continue a Claude Code task in Codex and bring the result back.** Each agent keeps its own session, plugins, credentials and permissions. Turnweave passes the conversation and decisions the next agent needs.
 
-[1.1.0](https://github.com/huang-ml/turnweave/releases/tag/v1.1.0) · Claude Code · Codex · Grok · Antigravity · OpenCode
+[1.1.1](https://github.com/huang-ml/turnweave/releases/tag/v1.1.1) · Claude Code · Codex · Grok · Antigravity · OpenCode
 
 ## Install
 
@@ -23,7 +23,7 @@ Installs to `~/.local/bin` without `sudo`. If needed, the installer downloads a 
 The CLI requires Node.js 18.18 or later.
 
 ```bash
-npm install --global turnweave@1.1.0
+npm install --global turnweave@1.1.1
 turnweave --version
 ```
 
@@ -50,6 +50,8 @@ turnweave session
 Start with `turnweave session claude` to see Claude Code sessions directly. Press `/` to filter by ID, date or lane and `r` to refresh. For the first switch to Codex, `t` toggles between importing history and sending text when both are available.
 
 Use ↑/↓ and Enter to choose the original agent, a session, then the agent to continue with. Press `p` to preview the first user message, Esc to go back or `q` to quit. The last Enter starts the agent.
+
+If [Codex shows only `/clear`](docs/site/troubleshooting.md#codex-shows-only-clear-and-waits-for-a-task), run `turnweave session claude --no-import` and preview an earlier session with `p`. Choose the one that contains your task.
 
 ## Continue a saved session in Codex
 

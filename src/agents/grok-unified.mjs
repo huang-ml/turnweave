@@ -123,10 +123,12 @@ export function unifiedActivity(ref, mark, visibleText) {
   return { messages, patchedFiles: [], turnsCompleted: 0, sourceRewritten, sourceComplete: true };
 }
 
-export function unifiedProbe(ref) {
+export function unifiedProbe(ref, visibleText) {
   try {
-    const rows = rowsFor(ref).length;
-    return { status: "readable", detail: "grok export (conversation only)", rows, known: rows, malformed: 0, messages: rows };
+    const records = rowsFor(ref);
+    const rows = records.length;
+    const messages = records.filter(row => visibleText(row.type, row.content)).length;
+    return { status: "readable", detail: "grok export (conversation only)", rows, known: rows, malformed: 0, messages };
   } catch {
     return { status: "unreadable", detail: "Grok text export unavailable" };
   }

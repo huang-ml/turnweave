@@ -4,7 +4,7 @@ import { defaultState, ensureState, loadState, agentSlot, STATE_VERSION, DEFAULT
 import { adapterFor, AGENT_IDS } from "./agents/index.mjs";
 import { withProjectOperation } from "./storage.mjs";
 import { transferClaudeSession } from "./transfer.mjs";
-import { codexImportMark, checkSummaryFits } from "./delta.mjs";
+import { codexImportInfo, hasClaudeConversation, checkSummaryFits } from "./delta.mjs";
 import { pruneCheckpoints, supersedePending } from "./clean.mjs";
 import { HOOK_DELTA_BYTES, PROMPT_DELTA_BYTES } from "./delivery.mjs";
 import { nowIso, tryExec, OK, WARN, TurnweaveError, processAlive, debugLog } from "./util.mjs";
@@ -14,6 +14,7 @@ import {
 import { planHandoff } from "./handoff/plan.mjs";
 import { commitHandoff } from "./handoff/commit.mjs";
 import { resolveSessionLane } from "./session-lane.mjs";
+import { emptyConversationError } from "./sessions.mjs";
 
 export { auditErrorsByAgent } from "./handoff/sources.mjs";
 
@@ -41,6 +42,17 @@ function kb(bytes) {
   return bytes >= 1024 * 1024 ? `${(bytes / 1048576).toFixed(1)} MB` : `${Math.max(1, Math.round(bytes / 1024))} KB`;
 }
 
+// A /clear record is enough for the official importer to create a thread.
+// Check the whole source, never just the delta since a previous delivery.
+function checkClaudeSource(s, sourceId, target, { selected, adopted, summary, decisions, nextNotes, context }) {
+  if (sourceId !== "claude") return;
+  if (!selected && !adopted && (target !== "codex" || agentSlot(s, target).id)) return;
+  if (context || [summary, decisions, nextNotes].some(note => note?.trim())) return;
+  if (!hasClaudeConversation(agentSlot(s, sourceId).transcriptPath)) {
+    throw emptyConversationError(sourceId);
+  }
+}
+
 /**
  * Preview a handoff without linking, importing, pruning, or writing anything.
  * This deliberately reports the plan rather than pretending a dry run is a
@@ -61,6 +73,7 @@ export function previewHandoff(projectDir, target, {
   if (sourceId === target) throw new TurnweaveError(`Already in ${targetAdapter.displayName}; nothing to hand off.`);
   const sourceAdapter = adapterFor(sourceId);
   const adopted = ensureSourceLinked(projectDir, s, sourceId, adopt, [], selected, true);
+  checkClaudeSource(s, sourceId, target, { selected, adopted, summary, decisions, nextNotes, context });
   const targetSlot = agentSlot(s, target);
   const firstClaudeImport = sourceId === "claude" && target === "codex" && !targetSlot.id;
   const { sections, inline, delta, via, messageCount, deltaRel, fullRel, auditRel } = planHandoff(projectDir, s, {
@@ -222,6 +235,7 @@ function handoffOwned(projectDir, target, { summary, decisions, nextNotes, adopt
   if (!sessionLane) checkTarget(target, lines);
   const staleLauncher = launcherIsStale(s, lines);
   const adopted = ensureSourceLinked(projectDir, s, sourceId, adopt, lines, selected);
+  checkClaudeSource(s, sourceId, target, { selected, adopted, summary, decisions, nextNotes, context });
   const sourceSlot = agentSlot(s, sourceId);
   const targetSlot = agentSlot(s, target);
   const now = nowIso();
@@ -231,30 +245,44 @@ function handoffOwned(projectDir, target, { summary, decisions, nextNotes, adopt
   // sources, decisions and late Claude messages still belong in the plan.
   const firstClaudeSwitch = !targetSlot.id && sourceId === "claude" && target === "codex";
   const importing = firstClaudeSwitch && !noImport;
+  let importNotice;
   if (importing) {
     if (transfer === transferClaudeSession) process.stderr.write(IMPORT_WARNING + "\n");
     const sourceMark = sourceAdapter.currentMark(sourceAdapter.hydrate(projectDir, sourceSlot));
     if (transfer === transferClaudeSession) preflightOfficialImport();
     const res = transfer(sourceSlot.transcriptPath);
     const targetRef = targetAdapter.hydrate(projectDir, { id: res.threadId });
+    const imported = targetRef?.transcriptPath && codexImportInfo(targetRef.transcriptPath);
+    if (imported?.messages === 0 && hasClaudeConversation(sourceSlot.transcriptPath)) {
+      throw new TurnweaveError(
+        "Codex returned a thread with no imported conversation text. Turnweave did not link it. " +
+        "Check the thread in Codex, then retry with --no-import to send the selected Claude text.",
+        { code: "TURNWEAVE_EMPTY_IMPORT", nextCommand: "turnweave session claude --no-import" }
+      );
+    }
     targetSlot.set({ id: res.threadId, transcriptPath: targetRef?.transcriptPath ?? null });
-    const importedPrefix = targetRef?.transcriptPath && codexImportMark(targetRef.transcriptPath);
+    const importedPrefix = imported?.mark;
     targetSlot.set({ mark: importedPrefix || (targetRef?.transcriptPath ? targetAdapter.currentMark(targetRef) : now) });
     sourceSlot.set({ mark: sourceMark });
     // Each direction has a separate cursor. A slot's own mark alone cannot
     // prevent the return trip from replaying Claude's history.
     s.knownBy ??= {};
     (s.knownBy[target] ??= {})[sourceId] = sourceMark;
-    if (importedPrefix) (s.knownBy[sourceId] ??= {})[target] = importedPrefix;
-    else lines.push(`${WARN} Could not verify the imported history boundary. The return to Claude may repeat earlier messages.`);
+    if (importedPrefix) {
+      (s.knownBy[sourceId] ??= {})[target] = importedPrefix;
+      importNotice = `Codex history contains ${imported.messages} imported Claude message${imported.messages === 1 ? "" : "s"}.`;
+      lines.push(`${OK} First switch: ${importNotice}`);
+    } else {
+      importNotice = "The official transfer returned a Codex thread. Turnweave could not verify its imported history.";
+      lines.push(`${WARN} ${importNotice} The return to Claude may repeat earlier messages.`);
+    }
     sourceSlot.set({ idle: false });
-    lines.push(`${OK} First switch: Claude session imported into Codex via the official OpenAI transfer.`);
   } else if (firstClaudeSwitch) {
     lines.push(`${OK} Skipped native import. Codex will receive the conversation through Turnweave prompt and checkpoint.`);
   }
 
   const plan = planHandoff(projectDir, s, {
-    sourceId, target, adopted, importing, context, requireSource: !importing && (selected || noImport),
+    sourceId, target, adopted, importing, importNotice, context, requireSource: !importing && (selected || noImport),
     summary, decisions, nextNotes, now,
   });
   const { previousInjection, committedLane } = commitHandoff(projectDir, s, plan, {
@@ -275,7 +303,7 @@ function handoffOwned(projectDir, target, { summary, decisions, nextNotes, adopt
 
   lines.push(
     `${OK} Prepared ${sourceAdapter.displayName}→${targetAdapter.displayName} context delta ` +
-      `(${messageCount} messages, ${sections.work.length} work items, ${kb(Buffer.byteLength(delta))}` +
+      `(${messageCount} ${importing ? "additional " : ""}messages, ${sections.work.length} work items, ${kb(Buffer.byteLength(delta))}` +
       `${others.length ? `, including catch-up from ${others.join(" and ")}` : ""}).`
   );
 
